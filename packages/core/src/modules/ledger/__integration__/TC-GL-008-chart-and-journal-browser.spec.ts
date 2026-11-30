@@ -130,14 +130,20 @@ test('views the chart and follows a posted journal entry to its reversal', async
     await expect(content.getByRole('heading', { name: `Journal entry #${sequenceNumber}` })).toBeVisible()
     const table = content.getByRole('table')
     await expect(table.getByRole('columnheader')).toHaveText([
-      'Account number', 'Account name', 'Currency', 'Exchange rate', 'Original amount', 'Debit', 'Credit',
+      '#', 'Account', 'Line description', 'Debit', 'Credit', 'Currency', 'Exchange rate', 'Original amount',
     ])
     const debitCells = table.getByRole('row', { name: /QA Stored debit account/ }).getByRole('cell')
     const creditCells = table.getByRole('row', { name: /QA Stored credit account/ }).getByRole('cell')
-    const debitFields = ['456-01', 'QA Stored debit account', baseCurrencyCode, '1.00000000', '430.0017']
-    const creditFields = ['456-02', 'QA Stored credit account', foreignCurrencyCode, '4.30001234', '100.0001']
-    await expect(debitCells).toHaveText([...debitFields, balance, ''])
-    await expect(creditCells).toHaveText([...creditFields, '', balance])
+    const debitAccount = '456-01 QA Stored debit account'
+    const creditAccount = '456-02 QA Stored credit account'
+    const debitOriginal = [baseCurrencyCode, '1.00000000', '430.0017']
+    const creditOriginal = [foreignCurrencyCode, '4.30001234', '100.0001']
+    await expect(debitCells).toHaveText(['1', debitAccount, '—', balance, '', ...debitOriginal])
+    await expect(creditCells).toHaveText(['2', creditAccount, '—', '', balance, ...creditOriginal])
+    await expect(content.getByTestId('journal-entry-total-debit')).toHaveText(balance)
+    await expect(content.getByTestId('journal-entry-total-credit')).toHaveText(balance)
+    await expect(content.getByTestId('journal-entry-totals').getByText('Balanced', { exact: true })).toBeVisible()
+    await expect(content.getByRole('link', { name: 'Open chart of accounts' })).toHaveAttribute('href', '/backend/ledger/accounts')
     await viewer.screenshot({ path: test.info().outputPath('ledger-journal-detail.png') })
 
     const [detail] = await Promise.all([
@@ -151,8 +157,8 @@ test('views the chart and follows a posted journal entry to its reversal', async
     ])
     await expect(viewer).toHaveURL(new RegExp(reversalId + '$'))
     await expect(content.getByRole('heading', { name: 'Journal entry #2' })).toBeVisible()
-    await expect(debitCells).toHaveText([...debitFields, '', balance])
-    await expect(creditCells).toHaveText([...creditFields, balance, ''])
+    await expect(creditCells).toHaveText(['1', creditAccount, '—', balance, '', ...creditOriginal])
+    await expect(debitCells).toHaveText(['2', debitAccount, '—', '', balance, ...debitOriginal])
     await expect(content.getByRole('link', { name: '#1', exact: true })).toHaveAttribute(
       'href', `/backend/ledger/journal-entries/${entryId}`,
     )
@@ -167,8 +173,8 @@ test('views the chart and follows a posted journal entry to its reversal', async
 
     await viewer.goto(`/backend/ledger/journal-entries/${unresolvedEntryId}`)
     await expect(content.getByRole('heading', { name: `Journal entry #${sequenceNumber + 2}` })).toBeVisible()
-    await expect(debitCells).toHaveText([...debitFields, balance, ''])
-    await expect(creditCells).toHaveText(['456-02', 'QA Stored credit account', unresolvedCurrencyId, '4.30001234', '100.0001', '', balance])
+    await expect(debitCells).toHaveText(['1', debitAccount, '—', balance, '', ...debitOriginal])
+    await expect(creditCells).toHaveText(['2', creditAccount, '—', '', balance, unresolvedCurrencyId, '4.30001234', '100.0001'])
   } finally {
     for (const currencyId of [foreignCurrencyId, baseCurrencyId]) {
       await deleteCurrenciesEntityIfExists(request, fixture.token, '/api/currencies/currencies', currencyId, { headers: fixture.headers })
