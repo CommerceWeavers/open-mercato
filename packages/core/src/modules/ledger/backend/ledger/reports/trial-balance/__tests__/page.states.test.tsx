@@ -1,0 +1,109 @@
+/**
+ * @jest-environment jsdom
+ */
+import * as React from 'react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { renderWithProviders } from '@open-mercato/shared/lib/testing/renderWithProviders'
+
+const apiCallMock = jest.fn()
+type TableProps = { data: Array<{ label: string; accountCount?: number }> }
+const tableProps: TableProps[] = []
+
+jest.mock('@open-mercato/ui/backend/utils/apiCall', () => ({
+  apiCall: (...args: unknown[]) => apiCallMock(...args),
+}))
+jest.mock('@open-mercato/ui/backend/BackendChromeProvider', () => ({
+  useBackendChrome: () => ({ payload: { grantedFeatures: ['ledger.reports.view', 'ledger.periods.view', 'currencies.view'] } }),
+}))
+jest.mock('@open-mercato/ui/backend/Page', () => ({
+  Page: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  PageBody: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  PageHeader: ({ title }: { title: string }) => <h1>{title}</h1>,
+}))
+jest.mock('@open-mercato/ui/backend/DataTable', () => ({
+  DataTable: (props: TableProps) => {
+    tableProps.push(props)
+    return null
+  },
+}))
+
+import TrialBalancePage from '../page'
+
+const zero = { openingBalance: '0.0000', periodDebit: '0.0000', periodCredit: '0.0000', ytdDebit: '0.0000', ytdCredit: '0.0000', closingBalance: '0.0000' }
+const reportPage = (page: number, totalPages: number, rows: unknown[]) => ({
+  ok: true,
+  status: 200,
+  result: {
+    periodId: 'p1', periodStart: '2026-09-01', periodEnd: '2026-09-30', fiscalYearStart: '2026-01-01', fiscalYearEnd: '2026-12-31',
+    goLiveDate: '2026-01-02', currencyId: 'pln', reportVersion: 'v1', zeroSumCheck: true,
+    totals: { periodDebit: '15.0000', periodCredit: '15.0000', ytdDebit: '15.0000', ytdCredit: '15.0000' },
+    rows, page, pageSize: 100, total: rows.length, totalPages,
+  },
+})
+const typeRow = { rowKind: 'type', accountTypeId: 't1', accountTypeNumber: '101', accountId: null, accountNumber: null, description: 'Kasa', normalBalance: 'DEBIT', ...zero }
+const account = (id: string) => ({ rowKind: 'account', accountTypeId: 't1', accountTypeNumber: '101', accountId: id, accountNumber: `101-${id}`, description: null, normalBalance: 'DEBIT', ...zero })
+
+let reportResponses: Array<(url: string) => unknown> = []
+
+beforeEach(() => {
+  apiCallMock.mockReset()
+  tableProps.length = 0
+  reportResponses = []
+  apiCallMock.mockImplementation(async (url: string) => {
+    if (url.startsWith('/api/ledger/fiscal-periods')) {
+      return { ok: true, status: 200, result: { items: [{ id: 'p1', startDate: '2026-09-01', endDate: '2026-09-30', isLocked: false }], totalPages: 1 } }
+    }
+    if (url.startsWith('/api/ledger/reports/trial-balance')) {
+      const next = reportResponses.shift()
+      return next ? next(url) : { ok: false, status: 500, result: { error: 'internal_error' } }
+    }
+    if (url.startsWith('/api/currencies/currencies')) return { ok: true, status: 200, result: { items: [{ id: 'pln', code: 'PLN' }] } }
+    return { ok: false, status: 404, result: null }
+  })
+})
+
+const reportUrls = () => apiCallMock.mock.calls.map(([url]) => String(url)).filter((url) => url.startsWith('/api/ledger/reports/trial-balance'))
+
+it('joins every page with the page-one reportVersion and shows the balanced badge', async () => {
+  reportResponses = [() => reportPage(1, 2, [typeRow, account('1')]), () => reportPage(2, 2, [account('2')])]
+  renderWithProviders(<TrialBalancePage />)
+  expect(await screen.findByText('Balanced')).toBeTruthy()
+  expect(tableProps[tableProps.length - 1].data.map((row) => [row.label, row.accountCount])).toEqual([['101 Kasa', 2]])
+  const urls = reportUrls()
+  expect(new URL(urls[0], 'http://x').searchParams.get('reportVersion')).toBeNull()
+  expect(new URL(urls[1], 'http://x').searchParams.get('reportVersion')).toBe('v1')
+  await waitFor(() => expect(screen.getByText('Amounts in PLN')).toBeTruthy())
+})
+
+it('offers a refresh on 409 report_changed and restarts from page one', async () => {
+  reportResponses = [
+    () => reportPage(1, 2, [typeRow, account('1')]),
+    () => ({ ok: false, status: 409, result: { error: 'report_changed', message: 'changed' } }),
+    () => reportPage(1, 1, [typeRow, account('1')]),
+  ]
+  renderWithProviders(<TrialBalancePage />)
+  expect(await screen.findByText('The data has changed')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: /Refresh report/ }))
+  expect(await screen.findByText('Balanced')).toBeTruthy()
+  expect(new URL(reportUrls()[2], 'http://x').searchParams.get('page')).toBe('1')
+  expect(new URL(reportUrls()[2], 'http://x').searchParams.get('reportVersion')).toBeNull()
+})
+
+it.each([
+  [503, 'reporting_not_activated', 'The trial balance is not active yet'],
+  [422, 'report_future_date_unsupported', 'This period has not ended yet'],
+  [422, 'go_live_reporting_unsupported', 'This period starts before the first posting'],
+  [422, 'accounting_policy_unavailable', 'No single base currency'],
+])('explains %s %s', async (status, error, title) => {
+  reportResponses = [() => ({ ok: false, status, result: { error, message: 'x' } })]
+  renderWithProviders(<TrialBalancePage />)
+  expect(await screen.findByText(title)).toBeTruthy()
+  expect(screen.queryByRole('button', { name: /Refresh report/ })).toBeNull()
+})
+
+it('shows the empty state when the period has no rows', async () => {
+  reportResponses = [() => reportPage(1, 1, [])]
+  renderWithProviders(<TrialBalancePage />)
+  expect(await screen.findByText('Balanced')).toBeTruthy()
+  expect(tableProps[tableProps.length - 1].data).toEqual([])
+})
