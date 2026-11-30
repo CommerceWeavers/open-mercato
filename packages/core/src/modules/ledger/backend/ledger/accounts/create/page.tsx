@@ -5,6 +5,14 @@ import { useRouter } from 'next/navigation'
 import { Page, PageBody } from '@open-mercato/ui/backend/Page'
 import { CrudForm, type CrudFormGroup } from '@open-mercato/ui/backend/CrudForm'
 import { createCrud } from '@open-mercato/ui/backend/utils/crud'
+import { createCrudFormError } from '@open-mercato/ui/backend/utils/serverErrors'
+import {
+  acquireIdempotencyKey,
+  idempotencyErrorMessage,
+  readIdempotencyErrorCodeFromError,
+  releaseIdempotencyKey,
+  settlesIntent,
+} from '../../../lib/idempotencyKey'
 import { flash } from '@open-mercato/ui/backend/FlashMessages'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { useOrganizationScopeDetail } from '@open-mercato/shared/lib/frontend/useOrganizationScope'
@@ -73,7 +81,18 @@ export default function CreateLedgerAccountPage() {
               description: values.description ? String(values.description).trim() : null,
             }
 
-            await createCrud('ledger/accounts', payload)
+            const intent = 'ledger.accounts.create' as const
+            const idempotencyKey = await acquireIdempotencyKey(intent, payload)
+            try {
+              await createCrud('ledger/accounts', payload, { headers: { 'Idempotency-Key': idempotencyKey } })
+              releaseIdempotencyKey(intent)
+            } catch (error) {
+              const status = (error as { status?: unknown } | null)?.status
+              const code = readIdempotencyErrorCodeFromError(error)
+              if (typeof status === 'number' && settlesIntent(status, code)) releaseIdempotencyKey(intent)
+              if (code) throw createCrudFormError(idempotencyErrorMessage(code, t))
+              throw error
+            }
 
             flash(t('ledger.accounts.flash.created', 'Account created'), 'success')
             router.push('/backend/ledger/accounts')
