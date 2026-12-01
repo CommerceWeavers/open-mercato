@@ -354,7 +354,7 @@ export default function TrialBalancePage() {
 
   const periodSelect = periods.length > 0 ? (
     <Select value={periodId ?? undefined} onValueChange={(value) => setPeriodId(value)}>
-      <SelectTrigger className="w-56" aria-label={t('ledger.reports.trialBalance.page.period', 'Period')}>
+      <SelectTrigger className="w-auto min-w-56 max-w-full" aria-label={t('ledger.reports.trialBalance.page.period', 'Period')}>
         <SelectValue placeholder={t('ledger.reports.trialBalance.page.periodPlaceholder', 'Choose a period')} />
       </SelectTrigger>
       <SelectContent>

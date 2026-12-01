@@ -142,3 +142,27 @@ it('asks for one organization under "All organizations" and does not request the
   expect(screen.queryByRole('combobox', { name: 'Period' })).toBeNull()
   expect(reportUrls()).toEqual([])
 })
+
+it('shows the full range label of a partial-month period in the period picker without a fixed width', async () => {
+  const base = apiCallMock.getMockImplementation() as (url: string) => Promise<unknown>
+  apiCallMock.mockImplementation(async (url: string) => {
+    if (url.startsWith('/api/ledger/fiscal-periods')) {
+      return {
+        ok: true,
+        status: 200,
+        result: {
+          items: [{ id: 'p-short', organizationId: 'org-b', startDate: '2026-03-15', endDate: '2026-03-31', isLocked: false }],
+          totalPages: 1,
+        },
+      }
+    }
+    return base(url)
+  })
+  reportResponses = [() => reportPage(1, 1, [])]
+  renderWithProviders(<TrialBalancePage />)
+  const trigger = await screen.findByRole('combobox', { name: 'Period' })
+  await waitFor(() => expect(trigger.textContent).toBe('March 15, 2026 – March 31, 2026'))
+  expect(trigger.className).not.toMatch(/(^|\s)w-56(\s|$)/)
+  expect(trigger.className).toMatch(/(^|\s)w-auto(\s|$)/)
+  expect(trigger.className).toMatch(/(^|\s)min-w-56(\s|$)/)
+})
