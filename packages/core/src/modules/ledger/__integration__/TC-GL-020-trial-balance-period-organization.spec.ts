@@ -151,6 +151,15 @@ test('the fiscal periods list shows the selected organization only, and every or
     await expect(rowA.getByRole('button', { name: 'Open actions' })).toBeVisible()
     await expect(main.getByRole('columnheader', { name: 'Organization', exact: true })).toHaveCount(0)
 
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/backend/ledger/fiscal-periods')
+    await expect(main.getByRole('link', { name: 'New fiscal period', exact: true })).toBeVisible()
+    await expect(rowA).toBeVisible()
+    await expect.poll(() => page.evaluate(() => {
+      const scroller = document.scrollingElement
+      return scroller ? scroller.scrollWidth - scroller.clientWidth : -1
+    })).toBeLessThanOrEqual(0)
+
     const unrestricted = await browser.newPage({ baseURL })
     try {
       await login(unrestricted, 'superadmin')
