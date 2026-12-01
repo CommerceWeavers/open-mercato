@@ -1,4 +1,4 @@
-import { buildChartRows, countAccounts, formatBalance, sumBalances, type ChartAccount, type ChartAccountType } from '../chartOfAccountsTree'
+import { buildChartRows, countAccounts, formatBalance, ofOrganization, sumBalances, type ChartAccount, type ChartAccountType } from '../chartOfAccountsTree'
 
 const account = (id: string, number: string, accountTypeId: string, description: string | null = null): ChartAccount => ({
   id, number, accountTypeId, description, organizationId: 'o', tenantId: 't', updatedAt: null,
@@ -55,5 +55,22 @@ describe('sumBalances and formatBalance', () => {
   it('formats with locale grouping and 2–4 decimals', () => {
     expect(formatBalance('18450.0000', 'en-US')).toBe('18,450.00')
     expect(formatBalance('1.2345', 'en-US')).toBe('1.2345')
+  })
+})
+
+describe('ofOrganization', () => {
+  const rows = [
+    { id: 'a', organizationId: 'parent' },
+    { id: 'b', organizationId: 'child' },
+    { id: 'c', organizationId: 'parent' },
+  ]
+
+  it('keeps the rows of the selected organization only', () => {
+    expect(ofOrganization(rows, 'parent').map((row) => row.id)).toEqual(['a', 'c'])
+    expect(ofOrganization(rows, 'child').map((row) => row.id)).toEqual(['b'])
+  })
+
+  it('keeps every row when no single organization is selected', () => {
+    expect(ofOrganization(rows, null)).toBe(rows)
   })
 })

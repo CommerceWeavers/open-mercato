@@ -23,8 +23,9 @@ jest.mock('@open-mercato/ui/backend/injection/useGuardedMutation', () => ({
 }))
 jest.mock('@open-mercato/ui/backend/FlashMessages', () => ({ flash: jest.fn() }))
 let grantedFeatures = ['ledger.accounts.view', 'ledger.reports.view']
+let currentOrganization: { id: string } | null = { id: 'o' }
 jest.mock('@open-mercato/ui/backend/BackendChromeProvider', () => ({
-  useBackendChrome: () => ({ payload: { grantedFeatures } }),
+  useBackendChrome: () => ({ payload: { grantedFeatures, currentOrganization } }),
 }))
 jest.mock('@open-mercato/ui/backend/Page', () => ({
   Page: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
@@ -48,9 +49,15 @@ function mockChart(balance: (accountId: string) => { ok: boolean; status: number
       return page([
         { id: 'a1', number: '101-1', accountTypeId: 't1', description: 'Kasa', organizationId: 'o', tenantId: 't', updatedAt: null },
         { id: 'a2', number: '101-2', accountTypeId: 't1', description: 'Bank', organizationId: 'o', tenantId: 't', updatedAt: null },
+        { id: 'c1', number: '201-1', accountTypeId: 't2', description: 'Retail', organizationId: 'child', tenantId: 't', updatedAt: null },
       ])
     }
-    if (url.startsWith('/api/ledger/account-types?')) return page([{ id: 't1', number: '101', name: 'Środki', normalBalance: 'DEBIT', accountGroupId: null }])
+    if (url.startsWith('/api/ledger/account-types?')) {
+      return page([
+        { id: 't1', number: '101', name: 'Środki', normalBalance: 'DEBIT', accountGroupId: null, organizationId: 'o' },
+        { id: 't2', number: '201', name: 'Rozrachunki', normalBalance: 'DEBIT', accountGroupId: null, organizationId: 'child' },
+      ])
+    }
     if (url.startsWith('/api/ledger/account-groups?')) return page([])
     const match = /\/api\/ledger\/accounts\/([^/]+)\/balance/.exec(url)
     if (match) return balance(match[1])
@@ -65,6 +72,7 @@ beforeEach(() => {
   apiCallMock.mockReset()
   tableProps.length = 0
   grantedFeatures = ['ledger.accounts.view', 'ledger.reports.view']
+  currentOrganization = { id: 'o' }
 })
 
 it('shows the balance column and exact group sums when reports are activated', async () => {
@@ -113,4 +121,35 @@ it('sends no balance request and hides the column without ledger.reports.view', 
   await waitFor(() => expect(lastTable().data.length).toBe(1))
   expect(lastTable().columns.map((column) => column.id)).not.toContain('balance')
   expect(apiCallMock.mock.calls.filter(([url]) => String(url).includes('/balance'))).toHaveLength(0)
+})
+
+const balanceUrls = () => apiCallMock.mock.calls.map(([url]) => String(url)).filter((url) => url.includes('/balance'))
+const accountIds = () => lastTable().data.flatMap((row) => (row.subRows ?? []).map((sub) => (sub as { id?: string }).id))
+
+it('lists only the selected organization accounts and asks balances for them only, not for a child organization', async () => {
+  mockChart((id) => ({ ok: true, status: 200, result: { accountId: id, asOf: '2026-11-30', balance: '1.0000', currencyId: 'pln' } }))
+  renderWithProviders(<LedgerAccountsPage />)
+  await waitFor(() => expect(lastTable().data[0]?.balance).toBe('2.0000'))
+  expect(accountIds()).toEqual(['a1', 'a2'])
+  expect(lastTable().data.map((row) => row.id)).toEqual(['type:t1'])
+  expect(balanceUrls().some((url) => url.includes('/c1/'))).toBe(false)
+})
+
+it('follows the organization switcher to the child organization', async () => {
+  currentOrganization = { id: 'child' }
+  mockChart((id) => ({ ok: true, status: 200, result: { accountId: id, asOf: '2026-11-30', balance: '3.0000', currencyId: 'pln' } }))
+  renderWithProviders(<LedgerAccountsPage />)
+  await waitFor(() => expect(lastTable().data[0]?.balance).toBe('3.0000'))
+  expect(accountIds()).toEqual(['c1'])
+  expect(balanceUrls().every((url) => url.includes('/c1/'))).toBe(true)
+})
+
+it('lists every account without the balance column and sends no balance request under All organizations', async () => {
+  currentOrganization = null
+  mockChart(() => ({ ok: true, status: 200, result: { balance: '1.0000', currencyId: 'pln' } }))
+  renderWithProviders(<LedgerAccountsPage />)
+  await waitFor(() => expect(lastTable().data.length).toBe(2))
+  expect(accountIds()).toEqual(['a1', 'a2', 'c1'])
+  expect(lastTable().columns.map((column) => column.id)).not.toContain('balance')
+  expect(balanceUrls()).toHaveLength(0)
 })

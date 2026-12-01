@@ -30,6 +30,7 @@ import {
   buildChartRows,
   countAccounts,
   formatBalance,
+  ofOrganization,
   type BalanceMap,
   type ChartAccount,
   type ChartAccountGroup,
@@ -48,7 +49,7 @@ import {
 
 type PagedPayload<T> = { items?: T[]; total?: number; page?: number; totalPages?: number }
 
-type BalanceState = 'loading' | 'available' | 'not_activated' | 'forbidden'
+type BalanceState = 'loading' | 'available' | 'not_activated' | 'forbidden' | 'organization_required'
 
 const MAX_PAGES = 50
 const BALANCE_CONCURRENCY = 6
@@ -82,6 +83,7 @@ export default function LedgerAccountsPage() {
   const { payload } = useBackendChrome()
   const canManage = hasFeature(payload?.grantedFeatures, 'ledger.accounts.manage')
   const canViewBalances = hasFeature(payload?.grantedFeatures, 'ledger.reports.view')
+  const reportOrganizationId = payload ? payload.currentOrganization?.id ?? null : undefined
 
   const [accounts, setAccounts] = React.useState<ChartAccount[]>([])
   const [types, setTypes] = React.useState<ChartAccountType[]>([])
@@ -110,7 +112,15 @@ export default function LedgerAccountsPage() {
     blockedMessage: t('ui.forms.flash.saveBlocked', 'Save blocked by validation'),
   })
 
-  const chartIsEmpty = loaded && accounts.length === 0 && types.length === 0
+  const scopedAccounts = React.useMemo(
+    () => (reportOrganizationId === undefined ? [] : ofOrganization(accounts, reportOrganizationId)),
+    [accounts, reportOrganizationId],
+  )
+  const scopedTypes = React.useMemo(
+    () => (reportOrganizationId === undefined ? [] : ofOrganization(types, reportOrganizationId)),
+    [types, reportOrganizationId],
+  )
+  const chartIsEmpty = loaded && reportOrganizationId !== undefined && scopedAccounts.length === 0 && scopedTypes.length === 0
 
   React.useEffect(() => {
     let cancelled = false
@@ -151,9 +161,13 @@ export default function LedgerAccountsPage() {
       setBalanceState('forbidden')
       return () => { cancelled = true }
     }
+    if (reportOrganizationId === null) {
+      setBalanceState('organization_required')
+      return () => { cancelled = true }
+    }
     setBalanceState('loading')
-    if (!loaded || accounts.length === 0) return () => { cancelled = true }
-    const queue = accounts.map((account) => account.id)
+    if (!loaded || reportOrganizationId === undefined || scopedAccounts.length === 0) return () => { cancelled = true }
+    const queue = scopedAccounts.map((account) => account.id)
     let notActivated = false
     let currencyId: string | null = null
     async function worker() {
@@ -201,7 +215,7 @@ export default function LedgerAccountsPage() {
     return () => {
       cancelled = true
     }
-  }, [loaded, accounts, canViewBalances])
+  }, [loaded, scopedAccounts, canViewBalances, reportOrganizationId])
 
   const filter = React.useMemo(
     () => ({
@@ -213,8 +227,8 @@ export default function LedgerAccountsPage() {
     [segment, search, filterValues],
   )
   const rows = React.useMemo(
-    () => buildChartRows(accounts, types, groups, balances, filter),
-    [accounts, types, groups, balances, filter],
+    () => buildChartRows(scopedAccounts, scopedTypes, groups, balances, filter),
+    [scopedAccounts, scopedTypes, groups, balances, filter],
   )
   const shownAccounts = countAccounts(rows)
 
@@ -234,7 +248,7 @@ export default function LedgerAccountsPage() {
     },
     [expanded],
   )
-  const showBalances = balanceState !== 'not_activated' && balanceState !== 'forbidden'
+  const showBalances = balanceState !== 'not_activated' && balanceState !== 'forbidden' && balanceState !== 'organization_required'
 
   const filterDefs = React.useMemo<FilterDef[]>(
     () => [

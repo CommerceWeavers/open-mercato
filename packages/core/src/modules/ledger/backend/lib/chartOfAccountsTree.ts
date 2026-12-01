@@ -18,6 +18,7 @@ export type ChartAccountType = {
   name: string
   normalBalance: NormalBalance
   accountGroupId: string | null
+  organizationId?: string
 }
 
 export type ChartAccountGroup = { id: string; code: string; name: string }
@@ -146,6 +147,11 @@ export function buildChartRows(
     })
   }
   return rows
+}
+
+export function ofOrganization<T extends { organizationId?: string }>(items: T[], organizationId: string | null): T[] {
+  if (organizationId === null) return items
+  return items.filter((item) => item.organizationId === organizationId)
 }
 
 export function countAccounts(rows: ChartTypeRow[]): number {
