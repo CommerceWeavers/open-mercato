@@ -451,15 +451,15 @@ export default function LedgerAccountsPage() {
         cell: ({ row }) => {
           const data = row.original
           if (data.kind === 'type') {
-            return <span className="font-medium">{`${data.number} ${data.name}`}</span>
+            return <span className="whitespace-nowrap font-medium">{`${data.number} ${data.name}`}</span>
           }
           const label = data.description ? `${data.number} ${data.description}` : data.number
           return canManage ? (
-            <Link href={`/backend/ledger/accounts/${encodeURIComponent(data.id)}`} className="text-primary hover:underline">
+            <Link href={`/backend/ledger/accounts/${encodeURIComponent(data.id)}`} className="whitespace-nowrap text-primary hover:underline">
               {label}
             </Link>
           ) : (
-            <span>{label}</span>
+            <span className="whitespace-nowrap">{label}</span>
           )
         },
       },

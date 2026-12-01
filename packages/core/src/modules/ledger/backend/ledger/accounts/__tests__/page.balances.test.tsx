@@ -7,7 +7,7 @@ import { renderWithProviders } from '@open-mercato/shared/lib/testing/renderWith
 
 const apiCallMock = jest.fn()
 type TableProps = {
-  columns: Array<{ id?: string }>
+  columns: Array<{ id?: string; cell?: (context: { row: { original: unknown } }) => React.ReactNode }>
   data: Array<{ id?: string; balance?: unknown; subRows?: Array<{ balance?: unknown }> }>
   expanded?: unknown
   onExpandedChange?: (updater: unknown) => void
@@ -152,4 +152,17 @@ it('lists every account without the balance column and sends no balance request 
   expect(accountIds()).toEqual(['a1', 'a2', 'c1'])
   expect(lastTable().columns.map((column) => column.id)).not.toContain('balance')
   expect(balanceUrls()).toHaveLength(0)
+})
+
+it('keeps account and group names on one line so a narrow screen scrolls the table instead of breaking names', async () => {
+  mockChart((id) => ({ ok: true, status: 200, result: { accountId: id, asOf: '2026-11-30', balance: '1.0000', currencyId: 'pln' } }))
+  renderWithProviders(<LedgerAccountsPage />)
+  await waitFor(() => expect(lastTable().data.length).toBe(1))
+  const accountColumn = lastTable().columns.find((column) => column.id === 'account')
+  const group = lastTable().data[0]
+  const account = group.subRows?.[0]
+  const { container: groupCell } = renderWithProviders(<>{accountColumn?.cell?.({ row: { original: group } })}</>)
+  const { container: accountCell } = renderWithProviders(<>{accountColumn?.cell?.({ row: { original: account } })}</>)
+  expect(groupCell.querySelector('.whitespace-nowrap')?.textContent).toBe('101 Środki')
+  expect(accountCell.querySelector('.whitespace-nowrap')?.textContent).toBe('101-1 Kasa')
 })
