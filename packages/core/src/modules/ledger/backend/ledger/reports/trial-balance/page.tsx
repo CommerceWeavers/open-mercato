@@ -15,6 +15,7 @@ import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { useBackendChrome } from '@open-mercato/ui/backend/BackendChromeProvider'
 import { hasFeature } from '@open-mercato/shared/security/features'
 import { useOrganizationScopeVersion } from '@open-mercato/shared/lib/frontend/useOrganizationScope'
+import { getCurrentOrganizationScopeVersion } from '@open-mercato/shared/lib/frontend/organizationEvents'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import type { TranslateFn } from '@open-mercato/shared/lib/i18n/context'
 import { formatPeriodLabel } from '../../../lib/journalEntryDetail'
@@ -45,7 +46,7 @@ type ReportState =
 
 type PeriodsState =
   | { status: 'loading' }
-  | { status: 'ready'; periods: PeriodOption[] }
+  | { status: 'ready'; periods: PeriodOption[]; scopeVersion?: number }
   | { status: 'forbidden' }
   | { status: 'failed' }
 
@@ -185,7 +186,13 @@ export default function TrialBalancePage() {
   const scopeVersion = useOrganizationScopeVersion()
   const { payload } = useBackendChrome()
   const canViewCurrencies = hasFeature(payload?.grantedFeatures, 'currencies.view')
-  const reportOrganizationId = payload ? payload.currentOrganization?.id ?? null : undefined
+  const [payloadScopeVersion, setPayloadScopeVersion] = React.useState<number | null>(null)
+  React.useEffect(() => {
+    if (payload) setPayloadScopeVersion(getCurrentOrganizationScopeVersion())
+  }, [payload])
+  const reportOrganizationId = payload && payloadScopeVersion === scopeVersion
+    ? payload.currentOrganization?.id ?? null
+    : undefined
   const [periodsState, setPeriodsState] = React.useState<PeriodsState>({ status: 'loading' })
   const [periodId, setPeriodId] = React.useState<string | null>(null)
   const [report, setReport] = React.useState<ReportState>({ status: 'idle' })
@@ -199,7 +206,7 @@ export default function TrialBalancePage() {
     loadPeriods()
       .then((state) => {
         if (cancelled) return
-        setPeriodsState(state)
+        setPeriodsState(state.status === 'ready' ? { ...state, scopeVersion } : state)
       })
       .catch(() => {
         if (!cancelled) setPeriodsState({ status: 'failed' })
@@ -209,24 +216,28 @@ export default function TrialBalancePage() {
     }
   }, [scopeVersion])
 
+  const periodsReady = periodsState.status === 'ready'
+    && periodsState.scopeVersion === scopeVersion
+    && reportOrganizationId !== undefined
   const periods = React.useMemo(
-    () => (periodsState.status === 'ready' && reportOrganizationId
+    () => (periodsReady && periodsState.status === 'ready' && reportOrganizationId
       ? periodsOfOrganization(periodsState.periods, reportOrganizationId)
       : []),
-    [periodsState, reportOrganizationId],
+    [periodsReady, periodsState, reportOrganizationId],
   )
+  const periodKnown = periodId !== null && periods.some((period) => period.id === periodId)
 
   React.useEffect(() => {
-    if (periodsState.status !== 'ready') return
+    if (!periodsReady) return
     setPeriodId((current) =>
       current && periods.some((period) => period.id === current)
         ? current
         : defaultReportPeriod(periods, todayUtc())?.id ?? null,
     )
-  }, [periods, periodsState.status])
+  }, [periods, periodsReady])
 
   React.useEffect(() => {
-    if (!periodId) return
+    if (!periodId || !periodKnown) return
     let cancelled = false
     setReport({ status: 'loading' })
     loadReport(periodId)
@@ -251,7 +262,7 @@ export default function TrialBalancePage() {
     return () => {
       cancelled = true
     }
-  }, [periodId, reloadToken, scopeVersion])
+  }, [periodId, periodKnown, reloadToken])
 
   const reportCurrencyId = report.status === 'ready' ? report.currencyId : null
   React.useEffect(() => {
@@ -382,7 +393,7 @@ export default function TrialBalancePage() {
         <AlertDescription>{copy.description}</AlertDescription>
       </Alert>
     )
-  } else if (periodsState.status === 'ready' && periods.length === 0) {
+  } else if (periodsReady && periods.length === 0) {
     body = (
       <Alert status="information">
         <AlertTitle>{t('ledger.reports.trialBalance.page.noPeriods.title', 'No fiscal periods')}</AlertTitle>
@@ -420,7 +431,7 @@ export default function TrialBalancePage() {
           expanded={expanded}
           onExpandedChange={handleExpandedChange}
           sortable={false}
-          isLoading={report.status === 'loading' || periodsState.status === 'loading' || reportOrganizationId === undefined}
+          isLoading={report.status === 'loading' || !periodsReady}
           emptyState={(
             <p className="py-6 text-center text-sm text-muted-foreground">
               {t('ledger.reports.trialBalance.page.empty', 'No accounts with balances or turnover in this period.')}
