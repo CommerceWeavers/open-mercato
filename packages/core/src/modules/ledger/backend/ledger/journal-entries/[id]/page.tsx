@@ -12,6 +12,7 @@ import { StatusBadge } from '@open-mercato/ui/primitives/status-badge'
 import { RecordNotFoundState, ErrorMessage } from '@open-mercato/ui/backend/detail'
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { useBackendChrome } from '@open-mercato/ui/backend/BackendChromeProvider'
+import { useOrganizationScopeVersion } from '@open-mercato/shared/lib/frontend/useOrganizationScope'
 import { hasFeature } from '@open-mercato/shared/security/features'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import type { TranslateFn } from '@open-mercato/shared/lib/i18n/context'
@@ -124,6 +125,7 @@ export default function JournalEntryDetailPage({ params }: { params?: { id?: str
   const locale = useLocale()
   const id = params?.id
   const { payload } = useBackendChrome()
+  const scopeVersion = useOrganizationScopeVersion()
   const canViewPeriods = hasFeature(payload?.grantedFeatures, 'ledger.periods.view')
   const canViewAccounts = hasFeature(payload?.grantedFeatures, 'ledger.accounts.view')
   const canViewAuditLog = hasFeature(payload?.grantedFeatures, 'audit_logs.view_self')
@@ -140,6 +142,10 @@ export default function JournalEntryDetailPage({ params }: { params?: { id?: str
 
   React.useEffect(() => {
     let cancelled = false
+    setIsNotFound(false)
+    setError(null)
+    setOriginal(null)
+    setReversal(null)
     async function load() {
       try {
         const response = await apiCall<{ items: JournalEntryDetail[] }>(
@@ -182,7 +188,7 @@ export default function JournalEntryDetailPage({ params }: { params?: { id?: str
     return () => {
       cancelled = true
     }
-  }, [id, t])
+  }, [id, t, scopeVersion])
 
   React.useEffect(() => {
     if (!entry) return
@@ -203,7 +209,7 @@ export default function JournalEntryDetailPage({ params }: { params?: { id?: str
     return () => {
       cancelled = true
     }
-  }, [entry, canViewPeriods])
+  }, [entry, canViewPeriods, scopeVersion])
 
   React.useEffect(() => {
     if (!entry) return
