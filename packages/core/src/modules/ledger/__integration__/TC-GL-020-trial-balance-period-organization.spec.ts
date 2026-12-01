@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { expect, test, type Page } from '@playwright/test'
 import { apiRequest, getAuthToken } from '@open-mercato/core/helpers/integration/api'
-import { acknowledgeGlobalNotices } from '@open-mercato/core/helpers/integration/auth'
+import { acknowledgeGlobalNotices, login } from '@open-mercato/core/helpers/integration/auth'
 import {
   createOrganizationFixture, createUserFixture, deleteOrganizationIfExists, deleteUserIfExists,
 } from '@open-mercato/core/helpers/integration/authFixtures'
@@ -103,6 +103,71 @@ test('the trial balance period picker lists the selected organization only', asy
     }
   } finally {
     if (unrestrictedUserId) await deleteUserIfExists(request, token, unrestrictedUserId)
+    if (userId) await deleteUserIfExists(request, token, userId)
+    if (organizationB) await deleteOrganizationIfExists(request, token, organizationB)
+    await fixture.cleanup()
+  }
+})
+
+test('the fiscal periods list shows the selected organization only, and every organization read-only', async ({ page, browser, request, baseURL }) => {
+  test.setTimeout(120_000)
+  const fixture = await createLedgerBrowserFixture(request, baseURL)
+  const { scope, token } = fixture
+  const tenantId = scope.tenantId
+  const organizationA = scope.organizationId
+  let organizationB: string | null = null
+  let userId: string | null = null
+  try {
+    const childName = `Ledger child organization ${randomUUID()}`
+    organizationB = await createOrganizationFixture(request, token, { tenantId, parentId: organizationA, name: childName })
+    const headersFor = (organizationId: string) => ({ Cookie: `om_selected_tenant=${tenantId}; om_selected_org=${organizationId}` })
+    await createFiscalPeriodFixture(request, token, { tenantId, organizationId: organizationA, startDate: '2099-01-01', endDate: '2099-01-31' }, { headers: headersFor(organizationA) })
+    await createFiscalPeriodFixture(request, token, { tenantId, organizationId: organizationB, startDate: '2099-03-15', endDate: '2099-03-31' }, { headers: headersFor(organizationB) })
+
+    const stamp = randomUUID()
+    const email = `ledger-periods-two-orgs-${stamp}@example.com`
+    const password = `Test-${stamp}!`
+    userId = await createUserFixture(request, token, { email, password, organizationId: organizationA, roles: [] })
+    const acl = await apiRequest(request, 'PUT', '/api/auth/users/acl', {
+      token, data: { userId, tenantId, organizations: [organizationA, organizationB], features: ['ledger.periods.view', 'ledger.periods.manage'] },
+    })
+    expect(acl.status()).toBe(200)
+    await getAuthToken(page.request, email, password)
+    await acknowledgeGlobalNotices(page)
+    const cookieUrl = new URL('/', baseURL).href
+    const select = async (target: Page, organization: string) => {
+      await target.context().addCookies([
+        { name: 'om_selected_tenant', value: tenantId, url: cookieUrl },
+        { name: 'om_selected_org', value: organization, url: cookieUrl },
+      ])
+    }
+
+    await select(page, organizationA)
+    await page.goto('/backend/ledger/fiscal-periods')
+    const main = page.getByRole('main')
+    const rowA = main.getByRole('row', { name: /2099-01-01/ })
+    await expect(rowA).toBeVisible()
+    await expect(main.getByRole('row', { name: /2099-03-15/ })).toHaveCount(0)
+    await expect(rowA.getByRole('button', { name: 'Open actions' })).toBeVisible()
+    await expect(main.getByRole('columnheader', { name: 'Organization', exact: true })).toHaveCount(0)
+
+    const unrestricted = await browser.newPage({ baseURL })
+    try {
+      await login(unrestricted, 'superadmin')
+      await select(unrestricted, '__all__')
+      await unrestricted.goto('/backend/ledger/fiscal-periods')
+      const unrestrictedMain = unrestricted.getByRole('main')
+      const rowB = unrestrictedMain.getByRole('row', { name: /2099-03-15/ })
+      await expect(rowB).toBeVisible()
+      await expect(rowB).toContainText(childName)
+      await expect(unrestrictedMain.getByRole('row', { name: /2099-01-01/ }).first()).toBeVisible()
+      await expect(unrestrictedMain.getByRole('columnheader', { name: 'Organization', exact: true })).toBeVisible()
+      await expect(rowB.getByRole('button', { name: 'Open actions' })).toHaveCount(0)
+      await expect(unrestrictedMain.getByRole('link', { name: 'New fiscal period', exact: true })).toHaveCount(0)
+    } finally {
+      await unrestricted.close()
+    }
+  } finally {
     if (userId) await deleteUserIfExists(request, token, userId)
     if (organizationB) await deleteOrganizationIfExists(request, token, organizationB)
     await fixture.cleanup()
