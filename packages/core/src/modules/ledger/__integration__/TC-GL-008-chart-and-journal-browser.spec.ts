@@ -277,6 +277,7 @@ test('the chart of accounts lists the selected organization only, and every orga
       expect(unrestrictedBalanceCalls).toEqual([])
 
       await unrestricted.goto('/backend/ledger/account-types')
+      await unrestrictedMain.getByPlaceholder('Search account types…').fill('QA Scope')
       await expect(unrestrictedMain.getByRole('row', { name: /QA Scope A/ })).toBeVisible()
       await expect(unrestrictedMain.getByRole('row', { name: /QA Scope B/ })).toBeVisible()
       await unrestricted.goto('/backend/ledger/accounts/create')
