@@ -326,6 +326,8 @@
   "ledger.reports.trialBalance.page.noPeriods.title": "No fiscal periods",
   "ledger.reports.trialBalance.page.notActivated.description": "Reports are switched on for an organization once its account creation requires an Idempotency-Key. Ask an accounting administrator to complete the reporting cutover.",
   "ledger.reports.trialBalance.page.notActivated.title": "The trial balance is not active yet",
+  "ledger.reports.trialBalance.page.organizationRequired.description": "The trial balance covers one organization. Choose it in the organization switcher.",
+  "ledger.reports.trialBalance.page.organizationRequired.title": "Choose one organization",
   "ledger.reports.trialBalance.page.period": "Period",
   "ledger.reports.trialBalance.page.periodNotFound.description": "Choose another period from the list.",
   "ledger.reports.trialBalance.page.periodNotFound.title": "Period not found",

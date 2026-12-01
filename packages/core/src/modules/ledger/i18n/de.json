@@ -326,6 +326,8 @@
   "ledger.reports.trialBalance.page.noPeriods.title": "Keine Buchungsperioden",
   "ledger.reports.trialBalance.page.notActivated.description": "Berichte werden für eine Organisation aktiviert, sobald das Anlegen von Konten einen Idempotency-Key erfordert. Bitten Sie die Buchhaltungsadministration, die Umstellung abzuschließen.",
   "ledger.reports.trialBalance.page.notActivated.title": "Die Summen- und Saldenliste ist noch nicht aktiv",
+  "ledger.reports.trialBalance.page.organizationRequired.description": "Die Summen- und Saldenliste gilt für eine Organisation. Wählen Sie sie im Organisationswechsler aus.",
+  "ledger.reports.trialBalance.page.organizationRequired.title": "Eine Organisation auswählen",
   "ledger.reports.trialBalance.page.period": "Periode",
   "ledger.reports.trialBalance.page.periodNotFound.description": "Wählen Sie eine andere Periode aus der Liste.",
   "ledger.reports.trialBalance.page.periodNotFound.title": "Periode nicht gefunden",

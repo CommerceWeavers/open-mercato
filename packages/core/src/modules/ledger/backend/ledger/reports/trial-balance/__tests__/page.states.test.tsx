@@ -13,12 +13,17 @@ jest.mock('@open-mercato/ui/backend/utils/apiCall', () => ({
   apiCall: (...args: unknown[]) => apiCallMock(...args),
 }))
 jest.mock('@open-mercato/ui/backend/BackendChromeProvider', () => ({
-  useBackendChrome: () => ({ payload: { grantedFeatures: ['ledger.reports.view', 'ledger.periods.view', 'currencies.view'] } }),
+  useBackendChrome: () => ({ payload: { grantedFeatures: ['ledger.reports.view', 'ledger.periods.view', 'currencies.view'], currentOrganization } }),
 }))
 jest.mock('@open-mercato/ui/backend/Page', () => ({
   Page: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   PageBody: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  PageHeader: ({ title }: { title: string }) => <h1>{title}</h1>,
+  PageHeader: ({ title, actions }: { title: string; actions?: React.ReactNode }) => (
+    <header>
+      <h1>{title}</h1>
+      {actions}
+    </header>
+  ),
 }))
 jest.mock('@open-mercato/ui/backend/DataTable', () => ({
   DataTable: (props: TableProps) => {
@@ -44,14 +49,26 @@ const typeRow = { rowKind: 'type', accountTypeId: 't1', accountTypeNumber: '101'
 const account = (id: string) => ({ rowKind: 'account', accountTypeId: 't1', accountTypeNumber: '101', accountId: id, accountNumber: `101-${id}`, description: null, normalBalance: 'DEBIT', ...zero })
 
 let reportResponses: Array<(url: string) => unknown> = []
+let currentOrganization: { id: string; name: string } | null = { id: 'org-b', name: 'B' }
 
 beforeEach(() => {
   apiCallMock.mockReset()
   tableProps.length = 0
   reportResponses = []
+  currentOrganization = { id: 'org-b', name: 'B' }
   apiCallMock.mockImplementation(async (url: string) => {
     if (url.startsWith('/api/ledger/fiscal-periods')) {
-      return { ok: true, status: 200, result: { items: [{ id: 'p1', startDate: '2026-09-01', endDate: '2026-09-30', isLocked: false }], totalPages: 1 } }
+      return {
+        ok: true,
+        status: 200,
+        result: {
+          items: [
+            { id: 'a-oct', organizationId: 'org-a', startDate: '2026-10-01', endDate: '2026-10-31', isLocked: true },
+            { id: 'p1', organizationId: 'org-b', startDate: '2026-09-01', endDate: '2026-09-30', isLocked: false },
+          ],
+          totalPages: 1,
+        },
+      }
     }
     if (url.startsWith('/api/ledger/reports/trial-balance')) {
       const next = reportResponses.shift()
@@ -106,4 +123,22 @@ it('shows the empty state when the period has no rows', async () => {
   renderWithProviders(<TrialBalancePage />)
   expect(await screen.findByText('Balanced')).toBeTruthy()
   expect(tableProps[tableProps.length - 1].data).toEqual([])
+})
+
+it('offers only the periods of the selected organization', async () => {
+  reportResponses = [() => reportPage(1, 1, [])]
+  renderWithProviders(<TrialBalancePage />)
+  expect(await screen.findByText('Balanced')).toBeTruthy()
+  const urls = reportUrls()
+  expect(urls).toHaveLength(1)
+  expect(new URL(urls[0], 'http://x').searchParams.get('periodId')).toBe('p1')
+  expect(screen.getByRole('combobox', { name: 'Period' }).textContent).toBe('September 2026')
+})
+
+it('asks for one organization under "All organizations" and does not request the report', async () => {
+  currentOrganization = null
+  renderWithProviders(<TrialBalancePage />)
+  expect(await screen.findByText('Choose one organization')).toBeTruthy()
+  expect(screen.queryByRole('combobox', { name: 'Period' })).toBeNull()
+  expect(reportUrls()).toEqual([])
 })

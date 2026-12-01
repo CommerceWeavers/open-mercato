@@ -326,6 +326,8 @@
   "ledger.reports.trialBalance.page.noPeriods.title": "회계 기간이 없습니다",
   "ledger.reports.trialBalance.page.notActivated.description": "계정 생성에 Idempotency-Key가 필요해지면 조직의 보고서가 활성화됩니다. 회계 관리자에게 보고 전환을 완료하도록 요청하세요.",
   "ledger.reports.trialBalance.page.notActivated.title": "시산표가 아직 활성화되지 않았습니다",
+  "ledger.reports.trialBalance.page.organizationRequired.description": "시산표는 한 조직을 대상으로 합니다. 조직 전환기에서 선택하세요.",
+  "ledger.reports.trialBalance.page.organizationRequired.title": "조직 하나를 선택하세요",
   "ledger.reports.trialBalance.page.period": "기간",
   "ledger.reports.trialBalance.page.periodNotFound.description": "목록에서 다른 기간을 선택하세요.",
   "ledger.reports.trialBalance.page.periodNotFound.title": "기간을 찾을 수 없습니다",

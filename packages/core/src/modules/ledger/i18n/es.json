@@ -326,6 +326,8 @@
   "ledger.reports.trialBalance.page.noPeriods.title": "No hay períodos contables",
   "ledger.reports.trialBalance.page.notActivated.description": "Los informes se activan para una organización cuando la creación de cuentas exige una Idempotency-Key. Pide a un administrador de contabilidad que complete el cambio.",
   "ledger.reports.trialBalance.page.notActivated.title": "El balance aún no está activo",
+  "ledger.reports.trialBalance.page.organizationRequired.description": "El balance cubre una sola organización. Elígela en el selector de organización.",
+  "ledger.reports.trialBalance.page.organizationRequired.title": "Elige una organización",
   "ledger.reports.trialBalance.page.period": "Período",
   "ledger.reports.trialBalance.page.periodNotFound.description": "Elige otro período de la lista.",
   "ledger.reports.trialBalance.page.periodNotFound.title": "No se encontró el período",

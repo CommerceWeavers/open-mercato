@@ -125,6 +125,7 @@ export type TrialBalanceProblem =
   | 'accounting_policy_unavailable'
   | 'fiscal_year_unavailable'
   | 'period_not_found'
+  | 'organization_required'
   | 'forbidden'
   | 'failed'
 
@@ -137,6 +138,7 @@ const KNOWN_CODES = new Set<TrialBalanceProblem>([
   'accounting_policy_unavailable',
   'fiscal_year_unavailable',
   'period_not_found',
+  'organization_required',
 ])
 
 export function classifyTrialBalanceFailure(status: number, body: unknown): TrialBalanceProblem {
@@ -148,7 +150,11 @@ export function classifyTrialBalanceFailure(status: number, body: unknown): Tria
   return 'failed'
 }
 
-export type PeriodOption = { id: string; startDate: string; endDate: string; isLocked: boolean }
+export type PeriodOption = { id: string; organizationId: string; startDate: string; endDate: string; isLocked: boolean }
+
+export function periodsOfOrganization(periods: PeriodOption[], organizationId: string): PeriodOption[] {
+  return periods.filter((period) => period.organizationId === organizationId)
+}
 
 export function defaultReportPeriod(periods: PeriodOption[], today: string): PeriodOption | null {
   const ordered = [...periods].sort((left, right) => right.endDate.localeCompare(left.endDate))

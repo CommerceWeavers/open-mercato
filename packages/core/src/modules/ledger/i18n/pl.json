@@ -326,6 +326,8 @@
   "ledger.reports.trialBalance.page.noPeriods.title": "Brak okresów obrachunkowych",
   "ledger.reports.trialBalance.page.notActivated.description": "Raporty włączają się dla organizacji, gdy tworzenie kont wymaga klucza Idempotency-Key. Poproś administratora księgowości o dokończenie przełączenia raportowania.",
   "ledger.reports.trialBalance.page.notActivated.title": "Raport nie jest jeszcze aktywny",
+  "ledger.reports.trialBalance.page.organizationRequired.description": "Bilans obrotów dotyczy jednej organizacji. Wybierz ją w przełączniku organizacji.",
+  "ledger.reports.trialBalance.page.organizationRequired.title": "Wybierz jedną organizację",
   "ledger.reports.trialBalance.page.period": "Okres",
   "ledger.reports.trialBalance.page.periodNotFound.description": "Wybierz inny okres z listy.",
   "ledger.reports.trialBalance.page.periodNotFound.title": "Nie znaleziono okresu",

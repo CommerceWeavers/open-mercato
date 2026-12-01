@@ -23,6 +23,7 @@ import {
   classifyTrialBalanceFailure,
   countTrialBalanceAccounts,
   defaultReportPeriod,
+  periodsOfOrganization,
   formatReportAmount,
   type PeriodOption,
   type TrialBalanceApiRow,
@@ -151,6 +152,14 @@ function problemCopy(problem: TrialBalanceProblem, t: TranslateFn): { title: str
         title: t('ledger.reports.trialBalance.page.periodNotFound.title', 'Period not found'),
         description: t('ledger.reports.trialBalance.page.periodNotFound.description', 'Choose another period from the list.'),
       }
+    case 'organization_required':
+      return {
+        title: t('ledger.reports.trialBalance.page.organizationRequired.title', 'Choose one organization'),
+        description: t(
+          'ledger.reports.trialBalance.page.organizationRequired.description',
+          'The trial balance covers one organization. Choose it in the organization switcher.',
+        ),
+      }
     case 'forbidden':
       return {
         title: t('ledger.reports.trialBalance.page.forbidden.title', 'No access to the trial balance'),
@@ -176,6 +185,7 @@ export default function TrialBalancePage() {
   const scopeVersion = useOrganizationScopeVersion()
   const { payload } = useBackendChrome()
   const canViewCurrencies = hasFeature(payload?.grantedFeatures, 'currencies.view')
+  const reportOrganizationId = payload ? payload.currentOrganization?.id ?? null : undefined
   const [periodsState, setPeriodsState] = React.useState<PeriodsState>({ status: 'loading' })
   const [periodId, setPeriodId] = React.useState<string | null>(null)
   const [report, setReport] = React.useState<ReportState>({ status: 'idle' })
@@ -190,13 +200,6 @@ export default function TrialBalancePage() {
       .then((state) => {
         if (cancelled) return
         setPeriodsState(state)
-        if (state.status === 'ready') {
-          setPeriodId((current) =>
-            current && state.periods.some((period) => period.id === current)
-              ? current
-              : defaultReportPeriod(state.periods, todayUtc())?.id ?? null,
-          )
-        }
       })
       .catch(() => {
         if (!cancelled) setPeriodsState({ status: 'failed' })
@@ -205,6 +208,22 @@ export default function TrialBalancePage() {
       cancelled = true
     }
   }, [scopeVersion])
+
+  const periods = React.useMemo(
+    () => (periodsState.status === 'ready' && reportOrganizationId
+      ? periodsOfOrganization(periodsState.periods, reportOrganizationId)
+      : []),
+    [periodsState, reportOrganizationId],
+  )
+
+  React.useEffect(() => {
+    if (periodsState.status !== 'ready') return
+    setPeriodId((current) =>
+      current && periods.some((period) => period.id === current)
+        ? current
+        : defaultReportPeriod(periods, todayUtc())?.id ?? null,
+    )
+  }, [periods, periodsState.status])
 
   React.useEffect(() => {
     if (!periodId) return
@@ -322,7 +341,6 @@ export default function TrialBalancePage() {
     ]
   }, [accountCountLabel, locale, t])
 
-  const periods = periodsState.status === 'ready' ? periodsState.periods : []
   const periodSelect = periods.length > 0 ? (
     <Select value={periodId ?? undefined} onValueChange={(value) => setPeriodId(value)}>
       <SelectTrigger className="w-56" aria-label={t('ledger.reports.trialBalance.page.period', 'Period')}>
@@ -354,6 +372,14 @@ export default function TrialBalancePage() {
     body = (
       <Alert status="error">
         <AlertTitle>{t('ledger.reports.trialBalance.page.periodsFailed', 'The fiscal periods could not be loaded')}</AlertTitle>
+      </Alert>
+    )
+  } else if (reportOrganizationId === null) {
+    const copy = problemCopy('organization_required', t)
+    body = (
+      <Alert status="information" data-testid="trial-balance-problem-organization_required">
+        <AlertTitle>{copy.title}</AlertTitle>
+        <AlertDescription>{copy.description}</AlertDescription>
       </Alert>
     )
   } else if (periodsState.status === 'ready' && periods.length === 0) {
@@ -394,7 +420,7 @@ export default function TrialBalancePage() {
           expanded={expanded}
           onExpandedChange={handleExpandedChange}
           sortable={false}
-          isLoading={report.status === 'loading' || periodsState.status === 'loading'}
+          isLoading={report.status === 'loading' || periodsState.status === 'loading' || reportOrganizationId === undefined}
           emptyState={(
             <p className="py-6 text-center text-sm text-muted-foreground">
               {t('ledger.reports.trialBalance.page.empty', 'No accounts with balances or turnover in this period.')}
