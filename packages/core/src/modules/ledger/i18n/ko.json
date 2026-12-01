@@ -1,4 +1,5 @@
 {
+  "ledger.account_types.create.organizationRequired": "새 계정 유형은 하나의 조직에 속합니다. 조직 전환기에서 조직을 선택하세요.",
   "ledger.account_types.create.title": "생성",
   "ledger.account_types.edit.title": "수정",
   "ledger.account_types.flash.created": "계정 유형이 생성되었습니다",
@@ -35,6 +36,7 @@
   "ledger.account_types.list.searchPlaceholder": "계정 유형 검색…",
   "ledger.account_types.list.title": "계정 유형",
   "ledger.account_types.page.title": "계정 유형",
+  "ledger.accounts.create.organizationRequired": "새 계정은 하나의 조직에 속합니다. 조직 전환기에서 조직을 선택하세요.",
   "ledger.accounts.create.title": "생성",
   "ledger.accounts.edit.title": "수정",
   "ledger.accounts.flash.created": "계정이 생성되었습니다",
@@ -118,6 +120,7 @@
   "ledger.audit.updateLedgerAccountType": "계정 유형 수정됨",
   "ledger.common.credit": "대변",
   "ledger.common.debit": "차변",
+  "ledger.common.organizationRequired.title": "조직 하나를 선택하세요",
   "ledger.errors.accountCurrencyImmutableAfterPosting": "이 계정에 전기된 전표가 있으면 currencyId를 변경할 수 없습니다.",
   "ledger.errors.accountGroupNotFoundForOrg": "지정된 계정 그룹이 이 조직에 존재하지 않습니다.",
   "ledger.errors.accountHasPostedEntriesCannotDelete": "이 계정에는 전기된 전표가 있어 삭제할 수 없습니다.",

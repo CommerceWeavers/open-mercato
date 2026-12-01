@@ -1,4 +1,5 @@
 {
+  "ledger.account_types.create.organizationRequired": "Ein neuer Kontotyp gehört zu einer Organisation. Wählen Sie sie im Organisationsumschalter aus.",
   "ledger.account_types.create.title": "Erstellen",
   "ledger.account_types.edit.title": "Bearbeiten",
   "ledger.account_types.flash.created": "Kontoart erstellt",
@@ -35,6 +36,7 @@
   "ledger.account_types.list.searchPlaceholder": "Kontoarten durchsuchen…",
   "ledger.account_types.list.title": "Kontoarten",
   "ledger.account_types.page.title": "Kontoarten",
+  "ledger.accounts.create.organizationRequired": "Ein neues Konto gehört zu einer Organisation. Wählen Sie sie im Organisationsumschalter aus.",
   "ledger.accounts.create.title": "Erstellen",
   "ledger.accounts.edit.title": "Bearbeiten",
   "ledger.accounts.flash.created": "Konto erstellt",
@@ -118,6 +120,7 @@
   "ledger.audit.updateLedgerAccountType": "Kontoart aktualisiert",
   "ledger.common.credit": "Haben",
   "ledger.common.debit": "Soll",
+  "ledger.common.organizationRequired.title": "Eine Organisation auswählen",
   "ledger.errors.accountCurrencyImmutableAfterPosting": "currencyId kann nicht mehr geändert werden, sobald dieses Konto gebuchte Buchungssätze hat.",
   "ledger.errors.accountGroupNotFoundForOrg": "Die angegebene Kontengruppe existiert nicht für diese Organisation.",
   "ledger.errors.accountHasPostedEntriesCannotDelete": "Dieses Konto kann nicht gelöscht werden, da es gebuchte Buchungssätze hat.",

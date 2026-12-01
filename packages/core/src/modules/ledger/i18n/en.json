@@ -1,4 +1,5 @@
 {
+  "ledger.account_types.create.organizationRequired": "A new account type belongs to one organization. Choose it in the organization switcher.",
   "ledger.account_types.create.title": "Create",
   "ledger.account_types.edit.title": "Edit",
   "ledger.account_types.flash.created": "Account type created",
@@ -35,6 +36,7 @@
   "ledger.account_types.list.searchPlaceholder": "Search account types…",
   "ledger.account_types.list.title": "Account Types",
   "ledger.account_types.page.title": "Account Types",
+  "ledger.accounts.create.organizationRequired": "A new account belongs to one organization. Choose it in the organization switcher.",
   "ledger.accounts.create.title": "Create",
   "ledger.accounts.edit.title": "Edit",
   "ledger.accounts.flash.created": "Account created",
@@ -118,6 +120,7 @@
   "ledger.audit.updateLedgerAccountType": "Update ledger account type",
   "ledger.common.credit": "Credit",
   "ledger.common.debit": "Debit",
+  "ledger.common.organizationRequired.title": "Choose one organization",
   "ledger.errors.accountCurrencyImmutableAfterPosting": "currencyId cannot be changed once this account has posted entries.",
   "ledger.errors.accountGroupNotFoundForOrg": "The specified account group does not exist for this organization.",
   "ledger.errors.accountHasPostedEntriesCannotDelete": "This account cannot be deleted because it has posted journal entries.",

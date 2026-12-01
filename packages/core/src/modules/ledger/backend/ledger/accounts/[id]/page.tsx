@@ -68,7 +68,7 @@ export default function EditLedgerAccountPage({ params }: { params?: { id?: stri
               'ledger.accounts.form.field.accountTypeHelp',
               'Cannot be changed once this account has posted entries.',
             ),
-            loadOptions: (query?: string) => loadLedgerAccountTypeOptions(query),
+            loadOptions: (query?: string) => loadLedgerAccountTypeOptions(query, { organizationId: account?.organizationId ?? null }),
           },
           {
             id: 'number',
@@ -90,7 +90,7 @@ export default function EditLedgerAccountPage({ params }: { params?: { id?: stri
         ],
       },
     ],
-    [t],
+    [t, account?.organizationId],
   )
 
   if (loading) {

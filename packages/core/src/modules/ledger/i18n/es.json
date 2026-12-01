@@ -1,4 +1,5 @@
 {
+  "ledger.account_types.create.organizationRequired": "Un tipo de cuenta nuevo pertenece a una organización. Elígela en el selector de organizaciones.",
   "ledger.account_types.create.title": "Crear",
   "ledger.account_types.edit.title": "Editar",
   "ledger.account_types.flash.created": "Tipo de cuenta creado",
@@ -35,6 +36,7 @@
   "ledger.account_types.list.searchPlaceholder": "Buscar tipos de cuenta…",
   "ledger.account_types.list.title": "Tipos de cuenta",
   "ledger.account_types.page.title": "Tipos de cuenta",
+  "ledger.accounts.create.organizationRequired": "Una cuenta nueva pertenece a una organización. Elígela en el selector de organizaciones.",
   "ledger.accounts.create.title": "Crear",
   "ledger.accounts.edit.title": "Editar",
   "ledger.accounts.flash.created": "Cuenta creada",
@@ -118,6 +120,7 @@
   "ledger.audit.updateLedgerAccountType": "Tipo de cuenta actualizado",
   "ledger.common.credit": "Haber",
   "ledger.common.debit": "Debe",
+  "ledger.common.organizationRequired.title": "Elige una organización",
   "ledger.errors.accountCurrencyImmutableAfterPosting": "currencyId no se puede cambiar una vez que esta cuenta tiene asientos contables registrados.",
   "ledger.errors.accountGroupNotFoundForOrg": "El grupo de cuentas especificado no existe para esta organización.",
   "ledger.errors.accountHasPostedEntriesCannotDelete": "Esta cuenta no se puede eliminar porque tiene asientos contables registrados.",

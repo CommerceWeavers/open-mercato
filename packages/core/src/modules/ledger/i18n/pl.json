@@ -1,4 +1,5 @@
 {
+  "ledger.account_types.create.organizationRequired": "Nowy typ konta należy do jednej organizacji. Wybierz ją w przełączniku organizacji.",
   "ledger.account_types.create.title": "Utwórz",
   "ledger.account_types.edit.title": "Edytuj",
   "ledger.account_types.flash.created": "Utworzono typ konta",
@@ -35,6 +36,7 @@
   "ledger.account_types.list.searchPlaceholder": "Szukaj typów kont…",
   "ledger.account_types.list.title": "Typy kont",
   "ledger.account_types.page.title": "Typy kont",
+  "ledger.accounts.create.organizationRequired": "Nowe konto należy do jednej organizacji. Wybierz ją w przełączniku organizacji.",
   "ledger.accounts.create.title": "Utwórz",
   "ledger.accounts.edit.title": "Edytuj",
   "ledger.accounts.flash.created": "Utworzono konto",
@@ -118,6 +120,7 @@
   "ledger.audit.updateLedgerAccountType": "Aktualizacja typu konta księgowego",
   "ledger.common.credit": "Ma",
   "ledger.common.debit": "Winien",
+  "ledger.common.organizationRequired.title": "Wybierz jedną organizację",
   "ledger.errors.accountCurrencyImmutableAfterPosting": "Nie można zmienić waluty konta (currencyId), gdy konto ma zaksięgowane zapisy.",
   "ledger.errors.accountGroupNotFoundForOrg": "Podana grupa kont nie istnieje dla tej organizacji.",
   "ledger.errors.accountHasPostedEntriesCannotDelete": "Nie można usunąć tego konta, ponieważ ma zaksięgowane zapisy.",
