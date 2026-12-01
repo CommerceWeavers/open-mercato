@@ -1,19 +1,29 @@
 import { entryBalance, findPeriodForDate, formatLongDate, formatPeriodLabel } from '../journalEntryDetail'
 
 const periods = [
-  { id: 'p1', startDate: '2026-08-01', endDate: '2026-08-31', isLocked: true },
-  { id: 'p2', startDate: '2026-09-01', endDate: '2026-09-30', isLocked: false },
+  { id: 'p1', organizationId: 'org-a', startDate: '2026-08-01', endDate: '2026-08-31', isLocked: true },
+  { id: 'p2', organizationId: 'org-a', startDate: '2026-09-01', endDate: '2026-09-30', isLocked: false },
 ]
 
 describe('findPeriodForDate', () => {
   it('finds the period containing the date, boundaries included', () => {
-    expect(findPeriodForDate(periods, '2026-09-01')?.id).toBe('p2')
-    expect(findPeriodForDate(periods, '2026-08-31')?.id).toBe('p1')
-    expect(findPeriodForDate(periods, '2026-09-25T10:00:00.000Z')?.id).toBe('p2')
+    expect(findPeriodForDate(periods, '2026-09-01', 'org-a')?.id).toBe('p2')
+    expect(findPeriodForDate(periods, '2026-08-31', 'org-a')?.id).toBe('p1')
+    expect(findPeriodForDate(periods, '2026-09-25T10:00:00.000Z', 'org-a')?.id).toBe('p2')
+  })
+
+  it('uses only the periods of the entry organization', () => {
+    const twoOrganizations = [
+      { id: 'a-mar', organizationId: 'org-a', startDate: '2026-03-01', endDate: '2026-03-31', isLocked: true },
+      { id: 'b-mar', organizationId: 'org-b', startDate: '2026-03-15', endDate: '2026-03-31', isLocked: false },
+    ]
+    expect(findPeriodForDate(twoOrganizations, '2026-03-20', 'org-b')?.id).toBe('b-mar')
+    expect(findPeriodForDate(twoOrganizations, '2026-03-20', 'org-a')?.id).toBe('a-mar')
+    expect(findPeriodForDate(twoOrganizations, '2026-03-05', 'org-b')).toBeNull()
   })
 
   it('returns null outside every period', () => {
-    expect(findPeriodForDate(periods, '2026-10-01')).toBeNull()
+    expect(findPeriodForDate(periods, '2026-10-01', 'org-a')).toBeNull()
   })
 })
 

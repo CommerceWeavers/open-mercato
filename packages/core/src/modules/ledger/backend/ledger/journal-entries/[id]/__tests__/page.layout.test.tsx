@@ -49,7 +49,7 @@ function mockEntry(lines: unknown[]) {
         status: 200,
         result: {
           items: [{
-            id: 'e1', sequenceNumber: 7, postedAt: '2026-09-25T10:00:00.000Z', operationDate: '2026-09-25',
+            id: 'e1', organizationId: 'org-b', sequenceNumber: 7, postedAt: '2026-09-25T10:00:00.000Z', operationDate: '2026-09-25',
             documentType: 'FV', documentNumber: '09/2026/118', documentDate: null, postedBy: null,
             description: 'Korekta kosztu usług IT', type: 'NORMAL', currencyId: 'pln', referenceType: null, referenceId: null, lines,
           }],
@@ -58,7 +58,17 @@ function mockEntry(lines: unknown[]) {
     }
     if (url.startsWith('/api/ledger/journal-entries?type=REVERSAL')) return { ok: true, status: 200, result: { items: [] } }
     if (url.startsWith('/api/ledger/fiscal-periods')) {
-      return { ok: true, status: 200, result: { items: [{ id: 'p', startDate: '2026-09-01', endDate: '2026-09-30', isLocked: false }], totalPages: 1 } }
+      return {
+        ok: true,
+        status: 200,
+        result: {
+          items: [
+            { id: 'a-sep', organizationId: 'org-a', startDate: '2026-09-01', endDate: '2026-09-30', isLocked: true },
+            { id: 'b-sep', organizationId: 'org-b', startDate: '2026-09-01', endDate: '2026-09-30', isLocked: false },
+          ],
+          totalPages: 1,
+        },
+      }
     }
     return { ok: false, status: 404, result: null }
   })
@@ -76,6 +86,7 @@ it('lays out document data, lines and a balanced summary without write actions',
   expect(screen.getByText('Normal · Korekta kosztu usług IT')).toBeTruthy()
   expect(screen.getByRole('region', { name: 'Document details' })).toBeTruthy()
   await waitFor(() => expect(screen.getByText('Period open')).toBeTruthy())
+  expect(screen.queryByText('Period locked')).toBeNull()
   expect(screen.getByText('September 2026')).toBeTruthy()
   expect(screen.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['#', 'Account', 'Line description', 'Debit', 'Credit'])
   expect(screen.getByText('Balanced')).toBeTruthy()

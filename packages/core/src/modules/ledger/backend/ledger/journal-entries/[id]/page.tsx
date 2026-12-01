@@ -43,6 +43,7 @@ type JournalEntryLineRow = {
 
 type JournalEntryDetail = {
   id: string
+  organizationId: string
   sequenceNumber: number
   postedAt: string
   operationDate: string
@@ -80,10 +81,12 @@ function typeLabel(type: JournalEntryType, t: TranslateFn): string {
   }
 }
 
-async function loadPeriods(): Promise<FiscalPeriodSummary[] | null> {
-  const periods: FiscalPeriodSummary[] = []
+type ScopedFiscalPeriod = FiscalPeriodSummary & { organizationId: string }
+
+async function loadPeriods(): Promise<ScopedFiscalPeriod[] | null> {
+  const periods: ScopedFiscalPeriod[] = []
   for (let page = 1; page <= PERIOD_PAGE_LIMIT; page += 1) {
-    const call = await apiCall<{ items?: FiscalPeriodSummary[]; totalPages?: number }>(
+    const call = await apiCall<{ items?: ScopedFiscalPeriod[]; totalPages?: number }>(
       `/api/ledger/fiscal-periods?page=${page}&pageSize=100&sortField=startDate&sortDir=asc`,
     )
     if (!call.ok) return null
@@ -191,7 +194,7 @@ export default function JournalEntryDetailPage({ params }: { params?: { id?: str
     loadPeriods()
       .then((periods) => {
         if (cancelled) return
-        const period = periods ? findPeriodForDate(periods, entry.operationDate) : null
+        const period = periods ? findPeriodForDate(periods, entry.operationDate, entry.organizationId) : null
         setPeriodState(period ? { status: 'found', period } : { status: 'none' })
       })
       .catch(() => {

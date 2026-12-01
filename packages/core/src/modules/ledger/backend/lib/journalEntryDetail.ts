@@ -2,9 +2,13 @@ import { sumAmountUnits } from '../../lib/decimalAmount'
 
 export type FiscalPeriodSummary = { id: string; startDate: string; endDate: string; isLocked: boolean }
 
-export function findPeriodForDate<T extends FiscalPeriodSummary>(periods: T[], date: string): T | null {
+export function findPeriodForDate<T extends FiscalPeriodSummary & { organizationId: string }>(
+  periods: T[],
+  date: string,
+  organizationId: string,
+): T | null {
   const day = date.slice(0, 10)
-  return periods.find((period) => period.startDate <= day && day <= period.endDate) ?? null
+  return periods.find((period) => period.organizationId === organizationId && period.startDate <= day && day <= period.endDate) ?? null
 }
 
 export type EntryBalance = { debit: bigint; credit: bigint; difference: bigint; balanced: boolean }
