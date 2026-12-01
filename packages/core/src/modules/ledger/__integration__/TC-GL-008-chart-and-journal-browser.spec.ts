@@ -3,6 +3,11 @@ import { expect, test } from '@playwright/test'
 import {
   createCurrencyFixture, deleteCurrenciesEntityIfExists, generateUniqueCurrencyCode,
 } from '@open-mercato/core/helpers/integration/currenciesFixtures'
+import { apiRequest, getAuthToken } from '@open-mercato/core/helpers/integration/api'
+import { acknowledgeGlobalNotices } from '@open-mercato/core/helpers/integration/auth'
+import {
+  createOrganizationFixture, createUserFixture, deleteOrganizationIfExists, deleteUserIfExists,
+} from '@open-mercato/core/helpers/integration/authFixtures'
 import { expectId } from '@open-mercato/core/helpers/integration/generalFixtures'
 import { createAccountFixture, createAccountTypeFixture, seedJournalEntryInDb } from '@open-mercato/core/helpers/integration/ledgerFixtures'
 import { createLedgerBrowserFixture } from './ledgerBrowserFixture'
@@ -182,3 +187,96 @@ test('views the chart and follows a posted journal entry to its reversal', async
     await fixture.cleanup()
   }
 })
+
+test('the chart of accounts lists the selected organization only, and every organization without balances', async ({ page, browser, request, baseURL }) => {
+  test.setTimeout(120_000)
+  const fixture = await createLedgerBrowserFixture(request, baseURL)
+  const { scope, token } = fixture
+  const tenantId = scope.tenantId
+  const organizationA = scope.organizationId
+  let organizationB: string | null = null
+  let userId: string | null = null
+  let unrestrictedUserId: string | null = null
+  try {
+    organizationB = await createOrganizationFixture(request, token, { tenantId, parentId: organizationA, name: `Ledger child organization ${randomUUID()}` })
+    const headersFor = (organizationId: string) => ({ Cookie: `om_selected_tenant=${tenantId}; om_selected_org=${organizationId}` })
+    const typeA = await createAccountTypeFixture(request, token, { tenantId, organizationId: organizationA, number: '457', name: 'QA Scope A', normalBalance: 'DEBIT' }, { headers: headersFor(organizationA) })
+    const typeB = await createAccountTypeFixture(request, token, { tenantId, organizationId: organizationB, number: '458', name: 'QA Scope B', normalBalance: 'DEBIT' }, { headers: headersFor(organizationB) })
+    const accountA1 = await createAccountFixture(request, token, { tenantId, organizationId: organizationA, accountTypeId: typeA, number: '457-01', description: 'QA Scope A first' }, { headers: headersFor(organizationA) })
+    const accountA2 = await createAccountFixture(request, token, { tenantId, organizationId: organizationA, accountTypeId: typeA, number: '457-02', description: 'QA Scope A second' }, { headers: headersFor(organizationA) })
+    const accountB = await createAccountFixture(request, token, { tenantId, organizationId: organizationB, accountTypeId: typeB, number: '458-01', description: 'QA Scope B child' }, { headers: headersFor(organizationB) })
+
+    const cookieUrl = new URL('/', baseURL).href
+    const select = async (target: typeof page, organization: string) => {
+      await target.context().addCookies([
+        { name: 'om_selected_tenant', value: tenantId, url: cookieUrl },
+        { name: 'om_selected_org', value: organization, url: cookieUrl },
+      ])
+    }
+    const features = ['ledger.accounts.view', 'ledger.reports.view']
+
+    const stamp = randomUUID()
+    const email = `ledger-chart-two-orgs-${stamp}@example.com`
+    const password = `Test-${stamp}!`
+    userId = await createUserFixture(request, token, { email, password, organizationId: organizationA, roles: [] })
+    const acl = await apiRequest(request, 'PUT', '/api/auth/users/acl', {
+      token, data: { userId, tenantId, organizations: [organizationA, organizationB], features },
+    })
+    expect(acl.status()).toBe(200)
+    await getAuthToken(page.request, email, password)
+    await acknowledgeGlobalNotices(page)
+    const balanceCalls: string[] = []
+    page.on('request', (req) => {
+      if (/\/api\/ledger\/accounts\/[^/]+\/balance/.test(req.url())) balanceCalls.push(req.url())
+    })
+    const main = page.getByRole('main')
+
+    const accountsListed = page.waitForResponse((response) => /\/api\/ledger\/accounts\?/.test(response.url()) && response.request().method() === 'GET')
+    await select(page, organizationA)
+    await page.goto('/backend/ledger/accounts')
+    const listed = (await (await accountsListed).json() as { items: Array<{ organizationId: string }> }).items
+    expect(new Set(listed.map((account) => account.organizationId))).toEqual(new Set([organizationA, organizationB]))
+    await expect(main.getByRole('row', { name: /QA Scope A first/ })).toBeVisible()
+    await expect(main.getByRole('row', { name: /QA Scope A second/ })).toBeVisible()
+    await expect(main.getByRole('row', { name: /QA Scope B child/ })).toHaveCount(0)
+    await expect(main.getByText('Showing 2 accounts')).toBeVisible()
+    await expect.poll(() => balanceCalls.length).toBeGreaterThanOrEqual(2)
+    await page.waitForTimeout(1_000)
+    expect(balanceCalls.some((url) => url.includes(accountB))).toBe(false)
+    expect(balanceCalls.every((url) => url.includes(accountA1) || url.includes(accountA2))).toBe(true)
+
+    const unrestricted = await browser.newPage({ baseURL })
+    try {
+      const unrestrictedStamp = randomUUID()
+      const unrestrictedEmail = `ledger-chart-all-orgs-${unrestrictedStamp}@example.com`
+      const unrestrictedPassword = `Test-${unrestrictedStamp}!`
+      unrestrictedUserId = await createUserFixture(request, token, { email: unrestrictedEmail, password: unrestrictedPassword, organizationId: organizationA, roles: [] })
+      const unrestrictedAcl = await apiRequest(request, 'PUT', '/api/auth/users/acl', {
+        token, data: { userId: unrestrictedUserId, tenantId, organizations: null, features },
+      })
+      expect(unrestrictedAcl.status()).toBe(200)
+      await getAuthToken(unrestricted.request, unrestrictedEmail, unrestrictedPassword)
+      await acknowledgeGlobalNotices(unrestricted)
+      await select(unrestricted, '__all__')
+      const unrestrictedBalanceCalls: string[] = []
+      unrestricted.on('request', (req) => {
+        if (/\/api\/ledger\/accounts\/[^/]+\/balance/.test(req.url())) unrestrictedBalanceCalls.push(req.url())
+      })
+      await unrestricted.goto('/backend/ledger/accounts')
+      const unrestrictedMain = unrestricted.getByRole('main')
+      await expect(unrestrictedMain.getByRole('row', { name: /QA Scope A first/ })).toBeVisible()
+      await expect(unrestrictedMain.getByRole('row', { name: /QA Scope B child/ })).toBeVisible()
+      await expect(unrestrictedMain.getByRole('columnheader', { name: /^Balance/ })).toHaveCount(0)
+      await unrestricted.waitForTimeout(1_500)
+      expect(unrestrictedBalanceCalls).toEqual([])
+    } finally {
+      await unrestricted.close()
+    }
+  } finally {
+    if (unrestrictedUserId) await deleteUserIfExists(request, token, unrestrictedUserId)
+    if (userId) await deleteUserIfExists(request, token, userId)
+    if (organizationB) await deleteOrganizationIfExists(request, token, organizationB)
+    await fixture.cleanup()
+  }
+})
+
