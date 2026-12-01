@@ -205,6 +205,7 @@
   "ledger.fiscal_periods.list.actions.unlock": "Desbloquear",
   "ledger.fiscal_periods.list.columns.createdAt": "Creado",
   "ledger.fiscal_periods.list.columns.endDate": "Fecha de fin",
+  "ledger.fiscal_periods.list.columns.organization": "Organización",
   "ledger.fiscal_periods.list.columns.startDate": "Fecha de inicio",
   "ledger.fiscal_periods.list.columns.status": "Estado",
   "ledger.fiscal_periods.list.confirmLock": "¿Bloquear este periodo fiscal?",
