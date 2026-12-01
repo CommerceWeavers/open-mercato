@@ -120,6 +120,10 @@ export default function LedgerAccountsPage() {
     () => (reportOrganizationId === undefined ? [] : ofOrganization(types, reportOrganizationId)),
     [types, reportOrganizationId],
   )
+  const scopedGroups = React.useMemo(
+    () => (reportOrganizationId === undefined ? [] : ofOrganization(groups, reportOrganizationId)),
+    [groups, reportOrganizationId],
+  )
   const chartIsEmpty = loaded && reportOrganizationId !== undefined && scopedAccounts.length === 0 && scopedTypes.length === 0
 
   React.useEffect(() => {
@@ -256,7 +260,7 @@ export default function LedgerAccountsPage() {
         id: 'accountTypeId',
         label: t('ledger.accounts.list.filters.accountType', 'Account type'),
         type: 'select',
-        options: types
+        options: scopedTypes
           .slice()
           .sort((left, right) => left.number.localeCompare(right.number, 'en', { numeric: true }))
           .map((type) => ({ value: type.id, label: `${type.number} ${type.name}` })),
@@ -265,13 +269,13 @@ export default function LedgerAccountsPage() {
         id: 'accountGroupId',
         label: t('ledger.accounts.list.filters.accountGroup', 'Account group'),
         type: 'select',
-        options: groups
+        options: scopedGroups
           .slice()
           .sort((left, right) => left.code.localeCompare(right.code, 'en', { numeric: true }))
           .map((group) => ({ value: group.id, label: `${group.code} ${group.name}` })),
       },
     ],
-    [t, types, groups],
+    [t, scopedTypes, scopedGroups],
   )
 
   const deleteAccount = React.useCallback(

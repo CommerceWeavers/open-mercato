@@ -21,7 +21,7 @@ export type ChartAccountType = {
   organizationId?: string
 }
 
-export type ChartAccountGroup = { id: string; code: string; name: string }
+export type ChartAccountGroup = { id: string; code: string; name: string; organizationId?: string }
 
 export type BalanceMap = Record<string, string | null | undefined>
 

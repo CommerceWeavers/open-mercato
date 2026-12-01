@@ -9,6 +9,7 @@ const apiCallMock = jest.fn()
 type TableProps = {
   columns: Array<{ id?: string; cell?: (context: { row: { original: unknown } }) => React.ReactNode }>
   data: Array<{ id?: string; balance?: unknown; subRows?: Array<{ balance?: unknown }> }>
+  filters?: Array<{ id: string; options?: Array<{ value: string }> }>
   expanded?: unknown
   onExpandedChange?: (updater: unknown) => void
 }
@@ -168,4 +169,36 @@ it('keeps account and group names on one line so a narrow screen scrolls the tab
   const typeColumn = lastTable().columns.find((column) => column.id === 'accountType')
   const { container: typeCell } = renderWithProviders(<>{typeColumn?.cell?.({ row: { original: account } })}</>)
   expect(typeCell.querySelector('.whitespace-nowrap')?.textContent).toBe('101 Środki')
+})
+
+const filterOptions = (id: string) => (lastTable().filters ?? []).find((filter) => filter.id === id)?.options?.map((option) => option.value)
+
+function withGroups() {
+  const chart = apiCallMock.getMockImplementation()
+  apiCallMock.mockImplementation(async (url: string) => {
+    if (url.startsWith('/api/ledger/account-groups?')) {
+      return page([
+        { id: 'g1', code: '1', name: 'Aktywa trwałe', organizationId: 'o' },
+        { id: 'g2', code: '1', name: 'Aktywa trwałe', organizationId: 'child' },
+      ])
+    }
+    return chart?.(url)
+  })
+}
+
+it('offers type and group filters of the selected organization only, not of a child organization', async () => {
+  mockChart((id) => ({ ok: true, status: 200, result: { accountId: id, asOf: '2026-11-30', balance: '1.0000', currencyId: 'pln' } }))
+  withGroups()
+  renderWithProviders(<LedgerAccountsPage />)
+  await waitFor(() => expect(filterOptions('accountGroupId')).toEqual(['g1']))
+  expect(filterOptions('accountTypeId')).toEqual(['t1'])
+})
+
+it('offers type and group filters of every organization under all organizations', async () => {
+  currentOrganization = null
+  mockChart(() => ({ ok: true, status: 200, result: { balance: '1.0000', currencyId: 'pln' } }))
+  withGroups()
+  renderWithProviders(<LedgerAccountsPage />)
+  await waitFor(() => expect(filterOptions('accountGroupId')).toEqual(['g1', 'g2']))
+  expect(filterOptions('accountTypeId')).toEqual(['t1', 't2'])
 })
