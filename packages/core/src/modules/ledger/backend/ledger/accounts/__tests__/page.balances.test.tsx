@@ -165,4 +165,7 @@ it('keeps account and group names on one line so a narrow screen scrolls the tab
   const { container: accountCell } = renderWithProviders(<>{accountColumn?.cell?.({ row: { original: account } })}</>)
   expect(groupCell.querySelector('.whitespace-nowrap')?.textContent).toBe('101 Środki')
   expect(accountCell.querySelector('.whitespace-nowrap')?.textContent).toBe('101-1 Kasa')
+  const typeColumn = lastTable().columns.find((column) => column.id === 'accountType')
+  const { container: typeCell } = renderWithProviders(<>{typeColumn?.cell?.({ row: { original: account } })}</>)
+  expect(typeCell.querySelector('.whitespace-nowrap')?.textContent).toBe('101 Środki')
 })

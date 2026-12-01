@@ -483,9 +483,9 @@ export default function LedgerAccountsPage() {
         cell: ({ row }) => {
           const data = row.original
           if (data.kind === 'type') {
-            return <span className="text-muted-foreground">{accountCountLabel(data.accountCount)}</span>
+            return <span className="whitespace-nowrap text-muted-foreground">{accountCountLabel(data.accountCount)}</span>
           }
-          return <span className="text-muted-foreground">{data.groupName ?? data.typeName}</span>
+          return <span className="whitespace-nowrap text-muted-foreground">{data.groupName ?? data.typeName}</span>
         },
       },
       {
