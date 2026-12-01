@@ -252,7 +252,7 @@ export default function FiscalPeriodsPage() {
           }}
           actions={
             canManage ? (
-              <div className="flex items-center gap-2">
+              <>
                 <Button asChild variant="outline">
                   <Link href="/backend/ledger/fiscal-periods/generate">
                     <CalendarPlus className="mr-2 h-4 w-4" />
@@ -265,7 +265,7 @@ export default function FiscalPeriodsPage() {
                     {t('ledger.fiscal_periods.list.actions.create', 'New fiscal period')}
                   </Link>
                 </Button>
-              </div>
+              </>
             ) : undefined
           }
           rowActions={(row) => (
