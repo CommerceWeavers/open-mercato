@@ -334,13 +334,13 @@ export default function TrialBalancePage() {
           const data = row.original
           if (data.kind === 'type') {
             return (
-              <span className="flex flex-wrap items-baseline gap-x-2">
+              <span className="flex items-baseline gap-x-2 whitespace-nowrap">
                 <span className="font-medium">{data.label}</span>
                 <span className="text-xs text-muted-foreground">{accountCountLabel(data.accountCount)}</span>
               </span>
             )
           }
-          return <span>{data.label}</span>
+          return <span className="whitespace-nowrap">{data.label}</span>
         },
       },
       amountColumn('openingBalance', t('ledger.reports.trialBalance.page.columns.opening', 'Opening balance')),

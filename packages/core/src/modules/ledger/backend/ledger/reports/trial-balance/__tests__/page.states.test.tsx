@@ -6,7 +6,11 @@ import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { renderWithProviders } from '@open-mercato/shared/lib/testing/renderWithProviders'
 
 const apiCallMock = jest.fn()
-type TableProps = { data: Array<{ label: string; accountCount?: number }> }
+type TableRow = { label: string; accountCount?: number; subRows?: TableRow[] }
+type TableProps = {
+  data: TableRow[]
+  columns?: Array<{ id?: string; cell?: (context: { row: { original: unknown } }) => React.ReactNode }>
+}
 const tableProps: TableProps[] = []
 
 jest.mock('@open-mercato/ui/backend/utils/apiCall', () => ({
@@ -166,3 +170,22 @@ it('shows the full range label of a partial-month period in the period picker wi
   expect(trigger.className).toMatch(/(^|\s)w-auto(\s|$)/)
   expect(trigger.className).toMatch(/(^|\s)min-w-56(\s|$)/)
 })
+
+it('keeps account and account type names on one line so a narrow screen scrolls the table', async () => {
+  reportResponses = [() => reportPage(1, 1, [typeRow, account('1')])]
+  renderWithProviders(<TrialBalancePage />)
+  expect(await screen.findByText('Balanced')).toBeTruthy()
+  const last = tableProps[tableProps.length - 1]
+  const accountColumn = last.columns?.find((column) => column.id === 'account')
+  const group = last.data[0]
+  const accountRow = group.subRows?.[0]
+  const { container: groupCell } = renderWithProviders(<>{accountColumn?.cell?.({ row: { original: group } })}</>)
+  const { container: accountCell } = renderWithProviders(<>{accountColumn?.cell?.({ row: { original: accountRow } })}</>)
+  const groupWrapper = groupCell.firstElementChild as HTMLElement
+  expect(groupWrapper.className).toMatch(/(^|\s)whitespace-nowrap(\s|$)/)
+  expect(groupWrapper.className).not.toMatch(/flex-wrap/)
+  expect(groupWrapper.textContent).toContain('101 Kasa')
+  expect((accountCell.firstElementChild as HTMLElement).className).toMatch(/(^|\s)whitespace-nowrap(\s|$)/)
+  expect(accountCell.textContent).toBe(accountRow?.label)
+})
+
