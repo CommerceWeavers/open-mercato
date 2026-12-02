@@ -2,6 +2,7 @@ import {
   accountBalanceFromResponse,
   accountBalancePrecondition,
   fromIsoDay,
+  maxBalanceDay,
   toIsoDay,
 } from '../accountBalanceView'
 
@@ -76,5 +77,15 @@ describe('toIsoDay / fromIsoDay', () => {
 
   it('rejects a malformed day', () => {
     expect(fromIsoDay('2026-2-28')).toBeNull()
+  })
+})
+
+describe('maxBalanceDay', () => {
+  it.each([
+    ['late evening UTC (already the next day in Warsaw)', '2026-12-02T23:30:00Z', '2026-12-02'],
+    ['just after midnight UTC (still the previous day in New York)', '2026-12-03T00:30:00Z', '2026-12-03'],
+    ['midday', '2026-06-30T12:00:00Z', '2026-06-30'],
+  ])('is the UTC calendar day at %s', (_case, now, expected) => {
+    expect(toIsoDay(maxBalanceDay(new Date(now)))).toBe(expected)
   })
 })

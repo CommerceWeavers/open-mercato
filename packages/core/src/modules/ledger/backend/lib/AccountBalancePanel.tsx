@@ -19,6 +19,7 @@ import {
   accountBalanceFromResponse,
   accountBalancePrecondition,
   fromIsoDay,
+  maxBalanceDay,
   toIsoDay,
   type AccountBalancePanelState,
   type AccountBalanceProblem,
@@ -100,7 +101,7 @@ export function AccountBalancePanel({ accountId, accountOrganizationId }: Accoun
 
   const title = t('ledger.accounts.balancePanel.title', 'Account balance')
   const pickerDay = asOf ?? (state.kind === 'available' ? state.asOf : null)
-  const today = new Date()
+  const lastDay = maxBalanceDay(new Date())
 
   return (
     <section className="mb-4 space-y-4 rounded-xl border bg-card p-6 text-card-foreground" aria-label={title} data-testid="account-balance-panel">
@@ -115,7 +116,7 @@ export function AccountBalancePanel({ accountId, accountOrganizationId }: Accoun
             <DatePicker
               value={pickerDay ? fromIsoDay(pickerDay) : null}
               onChange={(next) => { if (next) setAsOf(toIsoDay(next)) }}
-              maxDate={today}
+              maxDate={lastDay}
               showClearButton={false}
               size="sm"
             />

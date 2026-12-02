@@ -9,6 +9,7 @@ const apiCallMock = jest.fn()
 let grantedFeatures: string[] = []
 let currentOrganization: { id: string } | null = null
 let pickedDate: Date | null = null
+let pickerMaxDate: Date | null = null
 
 jest.mock('@open-mercato/ui/backend/utils/apiCall', () => ({
   apiCall: (...args: unknown[]) => apiCallMock(...args),
@@ -17,12 +18,14 @@ jest.mock('@open-mercato/ui/backend/BackendChromeProvider', () => ({
   useBackendChrome: () => ({ payload: { grantedFeatures, currentOrganization } }),
 }))
 jest.mock('@open-mercato/ui/primitives/date-picker', () => ({
-  DatePicker: ({ onChange }: { onChange: (value: Date | null) => void }) => (
-    <button type="button" data-testid="as-of-picker" onClick={() => onChange(pickedDate)}>pick</button>
-  ),
+  DatePicker: ({ onChange, maxDate }: { onChange: (value: Date | null) => void; maxDate?: Date }) => {
+    pickerMaxDate = maxDate ?? null
+    return <button type="button" data-testid="as-of-picker" onClick={() => onChange(pickedDate)}>pick</button>
+  },
 }))
 
 import { AccountBalancePanel } from '../AccountBalancePanel'
+import { toIsoDay } from '../accountBalanceView'
 
 function renderPanel() {
   return renderWithProviders(<AccountBalancePanel accountId="acc-1" accountOrganizationId="org-a" />)
@@ -41,6 +44,11 @@ beforeEach(() => {
   grantedFeatures = ['ledger.reports.view', 'currencies.view']
   currentOrganization = { id: 'org-a' }
   pickedDate = null
+  pickerMaxDate = null
+})
+
+afterEach(() => {
+  jest.useRealTimers()
 })
 
 describe('AccountBalancePanel', () => {
@@ -74,6 +82,19 @@ describe('AccountBalancePanel', () => {
     expect(value).toHaveTextContent(/1,234\.50/)
     expect(value).not.toHaveTextContent('PLN')
     expect(apiCallMock.mock.calls.some(([url]) => String(url).startsWith('/api/currencies/'))).toBe(false)
+  })
+
+  it.each([
+    ['late evening UTC', '2026-12-02T23:30:00Z', '2026-12-02'],
+    ['early morning UTC', '2026-12-03T02:00:00Z', '2026-12-03'],
+  ])('offers days up to today in UTC, the day the server checks against (%s)', async (_case, now, expected) => {
+    jest.useFakeTimers({ now: new Date(now), doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] })
+    respond({ status: 200, result: { asOf: expected, balance: '1.0000', currencyId: 'cur-1' } })
+    renderPanel()
+    await screen.findByTestId('account-balance-value')
+
+    expect(pickerMaxDate).not.toBeNull()
+    expect(toIsoDay(pickerMaxDate as Date)).toBe(expected)
   })
 
   it('asks again for the picked day', async () => {

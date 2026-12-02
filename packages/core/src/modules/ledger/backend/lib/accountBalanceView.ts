@@ -66,6 +66,10 @@ export function toIsoDay(date: Date): string {
   return `${date.getFullYear()}-${month}-${day}`
 }
 
+export function maxBalanceDay(now: Date): Date {
+  return fromIsoDay(now.toISOString().slice(0, 10)) as Date
+}
+
 export function fromIsoDay(day: string): Date | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day)
   if (!match) return null
