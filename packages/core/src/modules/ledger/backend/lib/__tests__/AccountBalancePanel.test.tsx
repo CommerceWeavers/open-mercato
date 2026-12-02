@@ -38,7 +38,7 @@ function respond(balance: { status: number; result: unknown }) {
 
 beforeEach(() => {
   apiCallMock.mockReset()
-  grantedFeatures = ['ledger.reports.view']
+  grantedFeatures = ['ledger.reports.view', 'currencies.view']
   currentOrganization = { id: 'org-a' }
   pickedDate = null
 })
@@ -63,6 +63,17 @@ describe('AccountBalancePanel', () => {
     const label = screen.getByTestId('account-balance-as-of-label')
     expect(label).toHaveTextContent('As of')
     expect(label).toHaveClass('whitespace-nowrap', 'shrink-0')
+  })
+
+  it('shows the balance without a currency code and never asks the currencies API without currencies.view', async () => {
+    grantedFeatures = ['ledger.reports.view']
+    respond({ status: 200, result: { accountId: 'acc-1', asOf: '2026-12-02', balance: '1234.5000', currencyId: 'cur-1' } })
+    renderPanel()
+
+    const value = await screen.findByTestId('account-balance-value')
+    expect(value).toHaveTextContent(/1,234\.50/)
+    expect(value).not.toHaveTextContent('PLN')
+    expect(apiCallMock.mock.calls.some(([url]) => String(url).startsWith('/api/currencies/'))).toBe(false)
   })
 
   it('asks again for the picked day', async () => {

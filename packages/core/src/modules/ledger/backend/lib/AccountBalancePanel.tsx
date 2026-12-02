@@ -50,6 +50,7 @@ export function AccountBalancePanel({ accountId, accountOrganizationId }: Accoun
   const { payload } = useBackendChrome()
   const selectedOrganizationId = useSelectedOrganizationId()
   const canViewReports = hasFeature(payload?.grantedFeatures, ACCOUNT_BALANCE_FEATURE)
+  const canReadCurrencies = hasFeature(payload?.grantedFeatures, 'currencies.view')
   const precondition = accountBalancePrecondition({ canViewReports, selectedOrganizationId, accountOrganizationId })
   const blocked = precondition !== null
 
@@ -77,7 +78,7 @@ export function AccountBalancePanel({ accountId, accountOrganizationId }: Accoun
 
   const currencyId = state.kind === 'available' ? state.currencyId : null
   React.useEffect(() => {
-    if (!currencyId) return
+    if (!currencyId || !canReadCurrencies) return
     let cancelled = false
     apiCall<{ items?: Array<{ id: string; code?: string }> }>(
       `/api/currencies/currencies?id=${encodeURIComponent(currencyId)}`,
@@ -92,7 +93,7 @@ export function AccountBalancePanel({ accountId, accountOrganizationId }: Accoun
     return () => {
       cancelled = true
     }
-  }, [currencyId])
+  }, [currencyId, canReadCurrencies])
 
   const shown = precondition ?? state
   if (shown.kind === 'hidden') return null
