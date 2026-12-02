@@ -55,6 +55,16 @@ describe('AccountBalancePanel', () => {
     expect(apiCallMock).toHaveBeenCalledWith('/api/ledger/accounts/acc-1/balance', undefined, { fallback: null })
   })
 
+  it('keeps the "As of" label on one line next to the date picker', async () => {
+    respond({ status: 200, result: { asOf: '2026-12-02', balance: '1.0000', currencyId: 'cur-1' } })
+    renderPanel()
+    await screen.findByTestId('account-balance-value')
+
+    const label = screen.getByTestId('account-balance-as-of-label')
+    expect(label).toHaveTextContent('As of')
+    expect(label).toHaveClass('whitespace-nowrap', 'shrink-0')
+  })
+
   it('asks again for the picked day', async () => {
     respond({ status: 200, result: { asOf: '2026-12-02', balance: '1.0000', currencyId: 'cur-1' } })
     renderPanel()

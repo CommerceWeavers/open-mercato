@@ -110,7 +110,7 @@ export function AccountBalancePanel({ accountId, accountOrganizationId }: Accoun
         </h2>
         {precondition ? null : (
           <label className="flex items-center gap-2 text-sm">
-            <span className="text-muted-foreground">{t('ledger.accounts.balancePanel.asOf', 'As of')}</span>
+            <span className="shrink-0 whitespace-nowrap text-muted-foreground" data-testid="account-balance-as-of-label">{t('ledger.accounts.balancePanel.asOf', 'As of')}</span>
             <DatePicker
               value={pickerDay ? fromIsoDay(pickerDay) : null}
               onChange={(next) => { if (next) setAsOf(toIsoDay(next)) }}
