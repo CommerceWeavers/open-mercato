@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { apiRequest } from '@open-mercato/core/helpers/integration/api'
+import { login } from '@open-mercato/core/helpers/integration/auth'
 import {
   createCurrencyFixture,
   deleteCurrenciesEntityIfExists,
@@ -48,16 +49,22 @@ test('the account card shows the account balance', async ({ page, request, baseU
     await expect(value).toContainText('1,234.50')
     await expect(value).toContainText(currencyCode)
 
-    await page.context().addCookies([{ name: 'om_selected_org', value: '__all__', url: new URL('/', baseURL).href }])
-    await page.goto(`/backend/ledger/accounts/${cashId}`)
-    await expect(page.getByTestId('account-balance-organization-required')).toBeVisible()
-    await expect(page.getByTestId('account-balance-value')).toHaveCount(0)
-
     await page.context().clearCookies()
     await fixture.login(page, ['ledger.accounts.view', 'ledger.accounts.manage'])
     await page.goto(`/backend/ledger/accounts/${cashId}`)
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     await expect(page.getByTestId('account-balance-panel')).toHaveCount(0)
+
+    await page.context().clearCookies()
+    await login(page, 'superadmin')
+    const cookieUrl = new URL('/', baseURL).href
+    await page.context().addCookies([
+      { name: 'om_selected_tenant', value: tenantId, url: cookieUrl },
+      { name: 'om_selected_org', value: '__all__', url: cookieUrl },
+    ])
+    await page.goto(`/backend/ledger/accounts/${cashId}`)
+    await expect(page.getByTestId('account-balance-organization-required')).toBeVisible()
+    await expect(page.getByTestId('account-balance-value')).toHaveCount(0)
   } finally {
     await deleteCurrenciesEntityIfExists(request, token, '/api/currencies/currencies', currencyId, { headers }).catch(() => undefined)
     await fixture.cleanup()
