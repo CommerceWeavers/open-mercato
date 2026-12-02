@@ -6,6 +6,7 @@ jest.mock('@open-mercato/ui/backend/utils/apiCall', () => ({ apiCall: (...args: 
 
 import {
   acquireIdempotencyKey,
+  intentDigest,
   readIdempotencyErrorCode,
   readIdempotencyErrorCodeFromError,
   releaseIdempotencyKey,
@@ -44,6 +45,14 @@ describe('acquireIdempotencyKey', () => {
   it('fails without parameters instead of sending a request without a key', async () => {
     apiCallMock.mockResolvedValue({ ok: false, status: 403, result: null })
     await expect(acquireIdempotencyKey('ledger.accounts.create', {})).rejects.toThrow('[internal]')
+  })
+})
+
+describe('intentDigest', () => {
+  it('orders keys by UTF-16 code units, not by locale, so a saved key matches in every browser', () => {
+    expect(intentDigest({ b: 5, 'é': 6, Z: 2, a: 4, _: 3, B: 1, nested: { y: 1, X: 2 } })).toBe(
+      '{"B":1,"Z":2,"_":3,"a":4,"b":5,"nested":{"X":2,"y":1},"é":6}',
+    )
   })
 })
 
