@@ -25,10 +25,19 @@ jest.mock('@open-mercato/ui/backend/injection/useGuardedMutation', () => ({
     retryLastMutation: jest.fn(),
   }),
 }))
+type ComboProps = {
+  value: string
+  onChange: (next: string) => void
+  placeholder?: string
+  loadSuggestions?: (query?: string) => Promise<Array<{ value: string; label: string }>>
+  resolveLabel?: (value: string) => string | Promise<string>
+}
+const comboProps: ComboProps[] = []
 jest.mock('@open-mercato/ui/backend/inputs/ComboboxInput', () => ({
-  ComboboxInput: ({ value, onChange, placeholder }: { value: string; onChange: (next: string) => void; placeholder?: string }) => (
-    <input aria-label={placeholder} value={value} onChange={(event) => onChange(event.target.value)} />
-  ),
+  ComboboxInput: (props: ComboProps) => {
+    comboProps.push(props)
+    return <input aria-label={props.placeholder} value={props.value} onChange={(event) => props.onChange(event.target.value)} />
+  },
 }))
 jest.mock('@open-mercato/ui/backend/Page', () => ({
   Page: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
@@ -96,6 +105,7 @@ function serve(sequence: unknown[]) {
 }
 
 beforeEach(() => {
+  comboProps.length = 0
   apiCallMock.mockReset()
   confirmMock.mockReset()
   chromePayload = { grantedFeatures: POSTER, currentOrganization: { id: 'org-a' } }
@@ -108,6 +118,26 @@ it('offers posting for a ready invoice and enables it once every line has an acc
   expect(button.disabled).toBe(true)
   fireEvent.change(screen.getByLabelText('Choose a revenue account'), { target: { value: 'acc-700' } })
   expect(button.disabled).toBe(false)
+})
+
+it('shows the account number and name, not the account id, once an account is chosen on every line', async () => {
+  const twoLines = detail({ lines: [detail().lines[0], { ...detail().lines[0], id: 'line-2', lineNumber: 2, name: 'Szkolenie' }] })
+  serve([twoLines])
+  const invoiceRoute = apiCallMock.getMockImplementation()!
+  apiCallMock.mockImplementation(async (url: string, init?: { method?: string }) => {
+    if (url.startsWith('/api/sales_invoices_gl_posting/invoices/account-options')) {
+      return { ok: true, status: 200, result: { items: [{ id: 'acc-700', number: '700-1', description: 'Przychody ze sprzedaży usług' }] } }
+    }
+    return invoiceRoute(url, init)
+  })
+  renderWithProviders(<SalesInvoicePostingDetailPage params={{ id: 'inv-1' }} />)
+  await screen.findByTestId('sales-invoice-post-button')
+  const [first, second] = comboProps.slice(-2)
+  expect(first.resolveLabel).toBeDefined()
+  expect(await first.resolveLabel!('acc-700')).toBe('acc-700')
+  await first.loadSuggestions!('700')
+  expect(await first.resolveLabel!('acc-700')).toBe('700-1 — Przychody ze sprzedaży usług')
+  expect(await second.resolveLabel!('acc-700')).toBe('700-1 — Przychody ze sprzedaży usług')
 })
 
 it.each([

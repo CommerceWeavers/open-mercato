@@ -112,6 +112,13 @@ export default function SalesInvoicePostingDetailPage({ params }: { params?: { i
   const [error, setError] = React.useState<string | null>(null)
   const [reloadToken, setReloadToken] = React.useState(0)
   const [accounts, setAccounts] = React.useState<Record<string, string>>({})
+  const accountLabels = React.useRef(new Map<string, string>())
+  const loadAccountOptions = React.useCallback(async (query?: string): Promise<ComboboxOption[]> => {
+    const options = await loadRevenueAccountOptions(query)
+    for (const option of options) accountLabels.current.set(option.value, option.label)
+    return options
+  }, [])
+  const resolveAccountLabel = React.useCallback((value: string) => accountLabels.current.get(value) ?? value, [])
   const [operationDate, setOperationDate] = React.useState('')
   const [isPosting, setIsPosting] = React.useState(false)
   const [postError, setPostError] = React.useState<string | null>(null)
@@ -429,7 +436,8 @@ export default function SalesInvoicePostingDetailPage({ params }: { params?: { i
                           <ComboboxInput
                             value={accounts[line.id] ?? ''}
                             onChange={(next) => setAccounts((current) => ({ ...current, [line.id]: next }))}
-                            loadSuggestions={loadRevenueAccountOptions}
+                            loadSuggestions={loadAccountOptions}
+                            resolveLabel={resolveAccountLabel}
                             placeholder={t('sales_invoices_gl_posting.invoices.detail.lines.chooseAccount', 'Choose a revenue account')}
                             disabled={isPosting}
                             aria-required
