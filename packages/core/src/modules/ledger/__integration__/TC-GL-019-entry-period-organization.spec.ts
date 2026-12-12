@@ -6,7 +6,7 @@ import {
   createOrganizationFixture, createUserFixture, deleteOrganizationIfExists, deleteUserIfExists,
 } from '@open-mercato/core/helpers/integration/authFixtures'
 import {
-  createAccountFixture, createAccountTypeFixture, createFiscalPeriodFixture, seedJournalEntryInDb,
+  createAccountFixture, createAccountTypeFixture, createFiscalPeriodFixture, seedJournalEntryActionLogInDb, seedJournalEntryInDb,
 } from '@open-mercato/core/helpers/integration/ledgerFixtures'
 import { createLedgerBrowserFixture } from './ledgerBrowserFixture'
 
@@ -84,6 +84,63 @@ test('the entry detail shows the period of the entry organization only', async (
   } finally {
     if (userId) await deleteUserIfExists(request, token, userId)
     if (organizationB) await deleteOrganizationIfExists(request, token, organizationB)
+    await fixture.cleanup()
+  }
+})
+
+test('the entry detail opens the history of the entry', async ({ page, browser, request, baseURL }) => {
+  test.setTimeout(120_000)
+  const fixture = await createLedgerBrowserFixture(request, baseURL)
+  const { scope, token, headers } = fixture
+  const isHistoryRead = (entryId: string) => (response: { url(): string; request(): { method(): string } }) => {
+    const url = new URL(response.url())
+    return response.request().method() === 'GET'
+      && url.pathname === '/api/audit_logs/audit-logs/actions'
+      && url.searchParams.get('resourceKind') === 'ledger.journal_entry'
+      && url.searchParams.get('resourceId') === entryId
+  }
+  const outsider = await browser.newContext({ baseURL })
+  try {
+    const type = await createAccountTypeFixture(request, token, { ...scope, number: '403', name: 'QA history', normalBalance: 'DEBIT' }, { headers })
+    const debit = await createAccountFixture(request, token, { ...scope, number: '403-1', accountTypeId: type, description: 'QA history debit' }, { headers })
+    const credit = await createAccountFixture(request, token, { ...scope, number: '403-2', accountTypeId: type, description: 'QA history credit' }, { headers })
+    const entryId = await seedJournalEntryInDb({
+      ...scope, currencyId: randomUUID(), operationDate: '2025-04-10', sequenceNumber: 1,
+      description: 'QA entry with history',
+      lines: [
+        { accountId: debit, debit: '5.0000', credit: '0' },
+        { accountId: credit, debit: '0', credit: '5.0000' },
+      ],
+    })
+    await seedJournalEntryActionLogInDb({ ...scope, journalEntryId: entryId, sequenceNumber: 1 })
+
+    await fixture.login(page, ['ledger.entries.view', 'audit_logs.view_self', 'audit_logs.view_tenant'])
+    await page.goto(`/backend/ledger/journal-entries/${entryId}`)
+    const main = page.getByRole('main')
+    await expect(main.getByRole('heading', { name: 'Journal entry #1' })).toBeVisible()
+    const [history] = await Promise.all([
+      page.waitForResponse(isHistoryRead(entryId)),
+      main.getByRole('button', { name: 'Version History' }).click(),
+    ])
+    expect(history.status()).toBe(200)
+    const items = (await history.json() as { items: Array<{ resourceKind: string; resourceId: string; actionLabel: string }> }).items
+    expect(items.map((item) => [item.resourceKind, item.resourceId, item.actionLabel])).toEqual([['ledger.journal_entry', entryId, 'Post journal entry']])
+    await expect(page.getByRole('dialog').getByText('Post journal entry')).toBeVisible()
+
+    const outsiderPage = await outsider.newPage()
+    await fixture.login(outsiderPage, ['ledger.entries.view'])
+    await outsiderPage.goto(`/backend/ledger/journal-entries/${entryId}`)
+    const outsiderMain = outsiderPage.getByRole('main')
+    await expect(outsiderMain.getByRole('heading', { name: 'Journal entry #1' })).toBeVisible()
+    const [denied] = await Promise.all([
+      outsiderPage.waitForResponse(isHistoryRead(entryId)),
+      outsiderMain.getByRole('button', { name: 'Version History' }).click(),
+    ])
+    expect(denied.status()).toBe(403)
+    await expect(outsiderPage.getByRole('dialog').getByText('Failed to load version history')).toBeVisible()
+    await expect(outsiderMain.getByRole('heading', { name: 'Journal entry #1' })).toBeVisible()
+  } finally {
+    await outsider.close()
     await fixture.cleanup()
   }
 })
