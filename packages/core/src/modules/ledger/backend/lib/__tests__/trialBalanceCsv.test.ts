@@ -152,6 +152,38 @@ describe('trial balance CSV format', () => {
   })
 })
 
+describe('trial balance CSV file name', () => {
+  const name = (organization: string | null) => trialBalanceCsvFilename('bilans-obrotow', organization, '2026-11-01', '2026-11-30')
+
+  it.each([
+    ['spaces', 'Acme  Polska   Sp. z o.o.', 'bilans-obrotow-acme-polska-sp-z-o-o-2026-11.csv'],
+    ['Polish letters', 'Zakład Żółć Ęą Śń Ćź', 'bilans-obrotow-zaklad-zolc-ea-sn-cz-2026-11.csv'],
+    ['characters forbidden in file names', 'A/B:C*D?E"F<G>H|I\\J', 'bilans-obrotow-a-b-c-d-e-f-g-h-i-j-2026-11.csv'],
+    ['leading and trailing punctuation', '  "Firma" / ', 'bilans-obrotow-firma-2026-11.csv'],
+    ['only forbidden characters', '/:*?"<>|', 'bilans-obrotow-2026-11.csv'],
+    ['a non-Latin name', '주식회사', 'bilans-obrotow-2026-11.csv'],
+  ])('cleans %s', (_case, organization, expected) => {
+    expect(name(organization)).toBe(expected)
+  })
+
+  it('cuts a long organization name to 40 characters without a trailing dash', () => {
+    const file = name('Przedsiębiorstwo Handlowo Usługowe Export Import Spółka Jawna')
+    const organizationPart = file.slice('bilans-obrotow-'.length, -'-2026-11.csv'.length)
+    expect(organizationPart.length).toBeLessThanOrEqual(40)
+    expect(organizationPart).toBe('przedsiebiorstwo-handlowo-uslugowe-expor')
+    expect(file).not.toMatch(/--/)
+  })
+
+  it('keeps every name within safe characters and a bounded length', () => {
+    const names = ['Acme', 'Zakład Żółć', 'A/B:C*D?E"F<G>H|I', 'x'.repeat(500), '', '   ']
+    for (const organization of names) {
+      const file = name(organization)
+      expect(file).toMatch(/^[a-z0-9-]+(_[0-9-]+)?\.csv$/)
+      expect(file.length).toBeLessThanOrEqual(80)
+    }
+  })
+})
+
 describe('trial balance CSV matches the report data', () => {
   const cases: Array<[string, { rows: TrialBalanceApiRow[]; totals: TrialBalanceTotals }]> = [
     ['two-decimal amounts', report('1234.5000', '1434.5000')],
