@@ -114,12 +114,12 @@ it('warns when debit and credit differ instead of showing the balanced badge', a
 })
 
 it('leaves the period empty without ledger.periods.view and sends no period request', async () => {
-  grantedFeatures = ['ledger.entries.view', 'audit_logs.view_self']
+  grantedFeatures = ['ledger.entries.view']
   mockEntry([line('l1', '1.0000', '0.0000'), line('l2', '0.0000', '1.0000')])
   renderWithProviders(<JournalEntryDetailPage params={{ id: 'e1' }} />)
   await screen.findByRole('heading', { name: 'Journal entry #7' })
   expect(screen.queryByText('Period open')).toBeNull()
   expect(apiCallMock.mock.calls.some(([url]) => String(url).startsWith('/api/ledger/fiscal-periods'))).toBe(false)
-  expect(screen.getByRole('link', { name: 'Audit log' }).getAttribute('href')).toBe('/backend/audit-logs')
+  expect(screen.queryByRole('link', { name: 'Audit log' })).toBeNull()
   expect(screen.queryByRole('link', { name: /Open chart of accounts/ })).toBeNull()
 })

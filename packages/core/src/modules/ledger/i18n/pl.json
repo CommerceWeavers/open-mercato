@@ -243,7 +243,6 @@
   "ledger.journal_entries.detail.lines.columns.exchangeRate": "Kurs wymiany",
   "ledger.journal_entries.detail.lines.columns.originalAmount": "Kwota w walucie oryginalnej",
   "ledger.journal_entries.detail.lines.title": "Pozycje zapisu",
-  "ledger.journal_entries.detail.links.auditLog": "Dziennik audytu",
   "ledger.journal_entries.detail.links.chartOfAccounts": "Otwórz plan kont",
   "ledger.journal_entries.detail.loading": "Wczytywanie zapisu księgowego…",
   "ledger.journal_entries.detail.pageTitle": "Zapis księgowy",

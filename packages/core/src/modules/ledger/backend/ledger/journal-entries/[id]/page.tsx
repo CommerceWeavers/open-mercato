@@ -2,6 +2,7 @@
 
 import * as React from 'react'
 import Link from 'next/link'
+import { VersionHistoryAction, type VersionHistoryConfig } from '@open-mercato/ui/backend/version-history'
 import { FileText, ListOrdered } from 'lucide-react'
 import { Page, PageBody, PageHeader } from '@open-mercato/ui/backend/Page'
 import { Alert, AlertDescription } from '@open-mercato/ui/primitives/alert'
@@ -128,12 +129,15 @@ export default function JournalEntryDetailPage({ params }: { params?: { id?: str
   const scopeVersion = useOrganizationScopeVersion()
   const canViewPeriods = hasFeature(payload?.grantedFeatures, 'ledger.periods.view')
   const canViewAccounts = hasFeature(payload?.grantedFeatures, 'ledger.accounts.view')
-  const canViewAuditLog = hasFeature(payload?.grantedFeatures, 'audit_logs.view_self')
   const canViewCurrencies = hasFeature(payload?.grantedFeatures, 'currencies.view')
 
   const [entry, setEntry] = React.useState<JournalEntryDetail | null>(null)
   const [original, setOriginal] = React.useState<EntryRef | null>(null)
   const [reversal, setReversal] = React.useState<EntryRef | null>(null)
+  const historyConfig = React.useMemo<VersionHistoryConfig | null>(
+    () => (entry ? { resourceKind: 'ledger.journal_entry', resourceId: entry.id, organizationId: entry.organizationId } : null),
+    [entry],
+  )
   const [periodState, setPeriodState] = React.useState<PeriodState>({ status: 'loading' })
   const [entryCurrencyCode, setEntryCurrencyCode] = React.useState<string | null>(null)
   const [loading, setLoading] = React.useState(true)
@@ -447,25 +451,17 @@ export default function JournalEntryDetailPage({ params }: { params?: { id?: str
             )}
           </SectionCard>
 
-          {canViewAccounts || canViewAuditLog ? (
-            <div className="flex flex-wrap gap-3">
-              {canViewAccounts ? (
-                <Button variant="outline" asChild>
-                  <Link href="/backend/ledger/accounts">
-                    <ListOrdered className="size-4" aria-hidden="true" />
-                    {t('ledger.journal_entries.detail.links.chartOfAccounts', 'Open chart of accounts')}
-                  </Link>
-                </Button>
-              ) : null}
-              {canViewAuditLog ? (
-                <Button variant="outline" asChild>
-                  <Link href="/backend/audit-logs">
-                    {t('ledger.journal_entries.detail.links.auditLog', 'Audit log')}
-                  </Link>
-                </Button>
-              ) : null}
-            </div>
-          ) : null}
+          <div className="flex flex-wrap items-center gap-3">
+            {canViewAccounts ? (
+              <Button variant="outline" asChild>
+                <Link href="/backend/ledger/accounts">
+                  <ListOrdered className="size-4" aria-hidden="true" />
+                  {t('ledger.journal_entries.detail.links.chartOfAccounts', 'Open chart of accounts')}
+                </Link>
+              </Button>
+            ) : null}
+            <VersionHistoryAction config={historyConfig} t={t} autoCheckAcl />
+          </div>
         </div>
       </PageBody>
     </Page>

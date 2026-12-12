@@ -243,7 +243,6 @@
   "ledger.journal_entries.detail.lines.columns.exchangeRate": "Tipo de cambio",
   "ledger.journal_entries.detail.lines.columns.originalAmount": "Importe en moneda original",
   "ledger.journal_entries.detail.lines.title": "Líneas del asiento",
-  "ledger.journal_entries.detail.links.auditLog": "Registro de auditoría",
   "ledger.journal_entries.detail.links.chartOfAccounts": "Abrir plan de cuentas",
   "ledger.journal_entries.detail.loading": "Cargando asiento contable…",
   "ledger.journal_entries.detail.pageTitle": "Asiento contable",

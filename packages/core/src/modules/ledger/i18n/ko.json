@@ -243,7 +243,6 @@
   "ledger.journal_entries.detail.lines.columns.exchangeRate": "환율",
   "ledger.journal_entries.detail.lines.columns.originalAmount": "원통화 금액",
   "ledger.journal_entries.detail.lines.title": "전표 항목",
-  "ledger.journal_entries.detail.links.auditLog": "감사 로그",
   "ledger.journal_entries.detail.links.chartOfAccounts": "계정과목표 열기",
   "ledger.journal_entries.detail.loading": "분개를 불러오는 중…",
   "ledger.journal_entries.detail.pageTitle": "분개",

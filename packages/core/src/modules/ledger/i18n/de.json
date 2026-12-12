@@ -243,7 +243,6 @@
   "ledger.journal_entries.detail.lines.columns.exchangeRate": "Wechselkurs",
   "ledger.journal_entries.detail.lines.columns.originalAmount": "Betrag in Originalwährung",
   "ledger.journal_entries.detail.lines.title": "Buchungszeilen",
-  "ledger.journal_entries.detail.links.auditLog": "Prüfprotokoll",
   "ledger.journal_entries.detail.links.chartOfAccounts": "Kontenplan öffnen",
   "ledger.journal_entries.detail.loading": "Buchung wird geladen…",
   "ledger.journal_entries.detail.pageTitle": "Buchung",
