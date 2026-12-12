@@ -5,12 +5,18 @@ import { features } from '../acl'
 import { setup } from '../setup'
 
 describe('sales_invoices_gl_posting module skeleton', () => {
-  it('declares the two features named by the spec, owned by this module', () => {
-    expect(features.map((feature) => feature.id).sort()).toEqual([
+  it('declares the spec features plus the invoice read feature, owned by this module', () => {
+    expect(features.map((feature) => feature.id).sort((left, right) => left.localeCompare(right))).toEqual([
       'sales_invoices_gl_posting.invoices.post',
+      'sales_invoices_gl_posting.invoices.view',
       'sales_invoices_gl_posting.settings.manage',
     ])
     expect(features.every((feature) => feature.module === 'sales_invoices_gl_posting')).toBe(true)
+  })
+
+  it('makes posting depend on reading invoices', () => {
+    const post = features.find((feature) => feature.id === 'sales_invoices_gl_posting.invoices.post')
+    expect(post?.dependsOn).toEqual(['sales_invoices_gl_posting.invoices.view'])
   })
 
   it('grants every feature to admin and none to other roles', () => {

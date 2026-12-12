@@ -1,8 +1,14 @@
 export const features = [
   {
+    id: 'sales_invoices_gl_posting.invoices.view',
+    title: 'View sales invoices and their General Ledger posting status',
+    module: 'sales_invoices_gl_posting',
+  },
+  {
     id: 'sales_invoices_gl_posting.invoices.post',
     title: 'Post sales invoices to the General Ledger',
     module: 'sales_invoices_gl_posting',
+    dependsOn: ['sales_invoices_gl_posting.invoices.view'],
   },
   {
     id: 'sales_invoices_gl_posting.settings.manage',
