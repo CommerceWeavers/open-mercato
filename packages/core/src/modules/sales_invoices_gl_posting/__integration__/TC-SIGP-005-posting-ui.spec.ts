@@ -325,7 +325,7 @@ test.describe('TC-SIGP-005: sales invoice posting screens', () => {
       }
       await expect(postButton).toBeEnabled();
       await postButton.click();
-      await page.getByRole('dialog').getByRole('button', { name: 'Post' }).click();
+      await page.getByRole('alertdialog').getByRole('button', { name: 'Post', exact: true }).click();
 
       const entryLink = main.getByTestId('sales-invoice-entry-link');
       await expect(entryLink).toBeVisible();
