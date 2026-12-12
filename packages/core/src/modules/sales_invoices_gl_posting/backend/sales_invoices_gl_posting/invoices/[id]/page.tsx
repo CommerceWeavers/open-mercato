@@ -9,6 +9,7 @@ import { Button } from '@open-mercato/ui/primitives/button'
 import { Input } from '@open-mercato/ui/primitives/input'
 import { KeyIcon } from '@open-mercato/ui/primitives/key-icon'
 import { StatusBadge } from '@open-mercato/ui/primitives/status-badge'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@open-mercato/ui/primitives/table'
 import { ComboboxInput, type ComboboxOption } from '@open-mercato/ui/backend/inputs/ComboboxInput'
 import { ErrorMessage, LoadingMessage, RecordNotFoundState } from '@open-mercato/ui/backend/detail'
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
@@ -407,26 +408,26 @@ export default function SalesInvoicePostingDetailPage({ params }: { params?: { i
 
           <SectionCard title={t('sales_invoices_gl_posting.invoices.detail.lines.title', 'Invoice lines')} testId="sales-invoice-lines">
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="bg-muted/60 text-left text-xs text-muted-foreground">
-                  <tr>
-                    <th className="w-8 px-2 py-2 font-medium">#</th>
-                    <th className="px-3 py-2 font-medium">{t('sales_invoices_gl_posting.invoices.detail.lines.columns.name', 'Item')}</th>
-                    <th className="px-3 py-2 text-right font-medium">{t('sales_invoices_gl_posting.invoices.detail.lines.columns.net', 'Net')}</th>
-                    <th className="px-3 py-2 text-right font-medium">{t('sales_invoices_gl_posting.invoices.detail.lines.columns.tax', 'VAT')}</th>
-                    <th className="min-w-64 px-3 py-2 font-medium">
+              <Table>
+                <TableHeader className="text-xs">
+                  <TableRow>
+                    <TableHead className="w-8 px-2">#</TableHead>
+                    <TableHead className="px-3">{t('sales_invoices_gl_posting.invoices.detail.lines.columns.name', 'Item')}</TableHead>
+                    <TableHead className="px-3 text-right">{t('sales_invoices_gl_posting.invoices.detail.lines.columns.net', 'Net')}</TableHead>
+                    <TableHead className="px-3 text-right">{t('sales_invoices_gl_posting.invoices.detail.lines.columns.tax', 'VAT')}</TableHead>
+                    <TableHead className="min-w-64 px-3">
                       {t('sales_invoices_gl_posting.invoices.detail.lines.columns.revenueAccount', 'Revenue account')}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {lines.map((line, index) => (
-                    <tr key={line.id} className="border-b" data-testid="sales-invoice-line">
-                      <td className="px-2 py-3 text-xs text-muted-foreground">{index + 1}</td>
-                      <td className="px-3 py-3">{line.name || line.description || '—'}</td>
-                      <td className="px-3 py-3 text-right font-mono tabular-nums">{formatAmount(line.totalNetAmount, locale)}</td>
-                      <td className="px-3 py-3 text-right font-mono tabular-nums">{formatAmount(line.taxAmount, locale)}</td>
-                      <td className="px-3 py-3">
+                    <TableRow key={line.id} data-testid="sales-invoice-line">
+                      <TableCell className="px-2 py-3 text-xs text-muted-foreground">{index + 1}</TableCell>
+                      <TableCell className="px-3 py-3">{line.name || line.description || '—'}</TableCell>
+                      <TableCell className="px-3 py-3 text-right font-mono tabular-nums">{formatAmount(line.totalNetAmount, locale)}</TableCell>
+                      <TableCell className="px-3 py-3 text-right font-mono tabular-nums">{formatAmount(line.taxAmount, locale)}</TableCell>
+                      <TableCell className="px-3 py-3">
                         {line.revenueAccount ? (
                           <span data-testid="sales-invoice-line-account">
                             <span className="font-mono">{line.revenueAccount.number}</span>
@@ -446,11 +447,11 @@ export default function SalesInvoicePostingDetailPage({ params }: { params?: { i
                         ) : (
                           <span className="text-muted-foreground">—</span>
                         )}
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           </SectionCard>
         </div>
