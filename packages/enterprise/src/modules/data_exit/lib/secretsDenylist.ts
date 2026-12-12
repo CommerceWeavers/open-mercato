@@ -15,13 +15,24 @@ export const DENIED_TABLES: Readonly<Record<string, string>> = {
   scim_tokens: 'SCIM bearer token hashes.',
   message_access_tokens: 'Message access tokens.',
   forms_encryption_key: 'Wrapped data-encryption keys.',
+  enterprise_kms_bindings: 'Deployment-level Enterprise KMS binding metadata.',
+  enterprise_kms_scopes: 'Enterprise KMS scope custody registry.',
+  enterprise_kms_dek_envelopes: 'Wrapped Enterprise data-encryption key envelopes.',
+  enterprise_kms_maintenance_checkpoints: 'Enterprise KMS maintenance and rewrap checkpoints.',
   channel_thread_tokens: 'Communication channel reply tokens.',
   agent_run_sessions: 'Agent run session tokens.',
   record_locks: 'Ephemeral edit locks with lock tokens.',
+  scheduler_trigger_heartbeats: 'Deployment-wide scheduler controller health state with no tenant ownership.',
   search_tokens: 'Derived search token index (rebuildable).',
+  search_tokens_v2: 'Derived search token shadow backfill index (rebuildable).',
+  search_tokens_legacy: 'Legacy derived search token index retained pending drop-legacy.',
+  search_token_entity_types: 'Global search_tokens entity-type dictionary metadata.',
+  search_token_fields: 'Global search_tokens field-name dictionary metadata.',
+  search_token_backfill_state: 'Operational search_tokens backfill/rekey cursor state.',
 }
 
 export const DENIED_COLUMNS: ReadonlySet<string> = new Set([
+  'archive_password',
   'password_hash',
   'secret',
   'secret_hash',
@@ -55,6 +66,9 @@ export const DENIED_COLUMNS: ReadonlySet<string> = new Set([
   'primary_phone_digits_hash',
   'primary_email_hash',
   'domain_hash',
+  'review_token_hash',
+  'intake_payload_hash',
+  'plan_reference',
 ])
 
 export const ALLOWED_SECRET_LIKE_COLUMNS: Readonly<Record<string, string>> = {

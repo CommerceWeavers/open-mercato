@@ -11,6 +11,8 @@
 // their own single command file's narrower surface.
 export {}
 
+import { randomUUID } from 'crypto'
+
 type FakeRecord = Record<string, unknown>
 type WhereCondition = Record<string, unknown>
 
@@ -27,6 +29,7 @@ function matchesWhere(record: FakeRecord, where: WhereCondition): boolean {
     if (typeof condition === 'object') {
       const c = condition as Record<string, unknown>
       if ('$in' in c) return (c.$in as unknown[]).includes(value)
+      if ('$nin' in c) return !(c.$nin as unknown[]).includes(value)
       if ('$ne' in c) return value !== c.$ne
       let ok = true
       if ('$lte' in c) ok = ok && toTime(value) <= toTime(c.$lte)
@@ -56,6 +59,7 @@ export type FakeEm = {
   transactional: jest.Mock
   getConnection: jest.Mock
   execute: jest.Mock
+  isInTransaction: jest.Mock
 }
 
 /**
@@ -87,6 +91,11 @@ export function buildFakeEm(opts: { throwOnNextFlush?: unknown } = {}): FakeEm {
     // `execute.mock.calls` that the lock was requested (and before the
     // overlap read), not that it blocks anything.
     if (sql.toLowerCase().includes('pg_advisory_xact_lock')) return []
+    // Base-currency fence (lib/baseCurrencyFence.ts): no recorded base and
+    // no prior posting, then the first posting's upsert — a recorded no-op.
+    if (sql.includes('ledger_scope_states')) {
+      return sql.trimStart().toLowerCase().startsWith('select') ? [{ fenced: null, posted: false }] : []
+    }
     if (!sql.includes('journal_entry_sequence')) {
       throw new Error(`buildFakeEm: unhandled raw SQL — ${sql}`)
     }
@@ -116,7 +125,9 @@ export function buildFakeEm(opts: { throwOnNextFlush?: unknown } = {}): FakeEm {
       return tableFor(entityClass).filter((record) => matchesWhere(record, where)).length
     }),
     create: jest.fn((entityClass: { name: string }, payload: FakeRecord) => {
-      const record = { ...payload }
+      // Ledger ids default to `gen_random_uuid()` in the database when the
+      // caller omits them (`seedPolishAccountGroups` does); mirror that here.
+      const record = payload.id === undefined ? { id: randomUUID(), ...payload } : { ...payload }
       tableFor(entityClass).push(record)
       return record
     }),
@@ -132,6 +143,7 @@ export function buildFakeEm(opts: { throwOnNextFlush?: unknown } = {}): FakeEm {
     commit: jest.fn(async () => undefined),
     rollback: jest.fn(async () => undefined),
     fork: jest.fn(() => em),
+    isInTransaction: jest.fn(() => true),
     // `postJournalEntry.ts`'s `withPostingTransaction` calls
     // `rootEm.transactional(cb)` when the caller (a route handler, in
     // production) did not already supply `ctx.transactionalEm`. Stubbed as

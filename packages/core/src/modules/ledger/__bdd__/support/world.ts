@@ -33,6 +33,7 @@ function matchesWhere(record: FakeRecord, where: WhereCondition): boolean {
     if (typeof condition === 'object') {
       const c = condition as Record<string, unknown>
       if ('$in' in c) return (c.$in as unknown[]).includes(value)
+      if ('$nin' in c) return !(c.$nin as unknown[]).includes(value)
       if ('$ne' in c) return value !== c.$ne
       let ok = true
       if ('$lte' in c) ok = ok && toTime(value) <= toTime(c.$lte)
@@ -121,6 +122,10 @@ export class FakeEntityManager {
   // suite's own fake EntityManager (`__tests__/support/fakeEntityManager.ts`)
   // — this just runs the callback against the same fake instance and
   // propagates whatever it throws or returns.
+  isInTransaction(): boolean {
+    return true
+  }
+
   async transactional<T>(cb: (trx: FakeEntityManager) => Promise<T> | T): Promise<T> {
     return cb(this)
   }
@@ -149,6 +154,10 @@ export class FakeEntityManager {
     // `createFiscalPeriod` serializes its overlap check with a Postgres
     // advisory transaction lock — nothing to serialize in a single-process fake.
     if (sql.toLowerCase().includes('pg_advisory_xact_lock')) return []
+    // Base-currency fence (lib/baseCurrencyFence.ts): nothing recorded, no prior posting.
+    if (sql.includes('ledger_scope_states')) {
+      return (sql.trimStart().toLowerCase().startsWith('select') ? [{ fenced: null, posted: false }] : []) as unknown as { next_value: string }[]
+    }
     if (!sql.includes('journal_entry_sequence')) {
       throw new Error(`FakeEntityManager.execute(): unhandled raw SQL — ${sql}`)
     }
@@ -226,6 +235,7 @@ export function activeLedgerAccountIdOrThrow(): string {
 Before(function () {
   activeEm = null
   activeLedgerAccountId = null
+  recordedEntityChanges.length = 0
 })
 
 // `emitCrudSideEffects`'s only real dependency (see
@@ -233,8 +243,21 @@ Before(function () {
 // DB/network involved, so a no-op stub is enough. Not currently exercised
 // by any wired-up scenario (see README, "Verification status"), kept here
 // so `buildCommandContext` matches the shape every command expects.
+/**
+ * Every change a command reported through `markOrmEntityChange` since the
+ * current scenario started, for the scenarios that assert a command announces
+ * what it wrote (search and subscribers only learn about a row that way).
+ */
+export const recordedEntityChanges: Array<{
+  action: string
+  identifiers: { id: string }
+  events?: { entity?: string }
+}> = []
+
 const noopDataEngine = {
-  markOrmEntityChange: () => undefined,
+  markOrmEntityChange: (change: (typeof recordedEntityChanges)[number]) => {
+    recordedEntityChanges.push(change)
+  },
   emitEvent: () => undefined,
 }
 

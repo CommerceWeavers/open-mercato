@@ -7,12 +7,12 @@ import { parseWithCustomFields } from '@open-mercato/shared/lib/commands/helpers
 import { runCrudCommandWrite } from '@open-mercato/shared/lib/commands/runCrudCommandWrite'
 import { ensureOrganizationScope, ensureTenantScope } from '@open-mercato/shared/lib/commands/scope'
 import { badRequest, conflict, isUniqueViolation, notFound } from '@open-mercato/shared/lib/crud/errors'
-import type { CrudEventsConfig, CrudIndexerConfig } from '@open-mercato/shared/lib/crud/types'
 import { resolveTranslations } from '@open-mercato/shared/lib/i18n/server'
 import type { TranslateWithFallbackFn } from '@open-mercato/shared/lib/i18n/translate'
 import { Currency } from '@open-mercato/core/modules/currencies/data/entities'
 import { JournalEntryLine, LedgerAccount, LedgerAccountGroup, LedgerAccountType } from '../data/entities'
 import { accountNumberFitsType } from '../lib/accountNumbering'
+import { completeIdempotencyReceiptInTransaction } from '../lib/idempotency'
 import { LEDGER_ACCOUNT_ENTITY_ID, ledgerAccountCrudEvents, ledgerAccountCrudIndexer } from '../lib/ledgerAccountCrud'
 import {
   ledgerAccountCreateSchema,
@@ -196,6 +196,15 @@ const createLedgerAccountCommand: CommandHandler<LedgerAccountCreateInput, { led
             em.persist(record)
           },
         ],
+      })
+
+      // With an `Idempotency-Key` (lib/idempotency.ts) the receipt is completed
+      // in this transaction, so the account and its replayable outcome commit
+      // or roll back together. No-op for a keyless request.
+      await completeIdempotencyReceiptInTransaction(em, ctx.request, {
+        status: 201,
+        body: { id: record.id },
+        outcomeRef: record.id,
       })
 
       return record
