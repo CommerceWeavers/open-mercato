@@ -1,7 +1,7 @@
 'use client'
 
 import * as React from 'react'
-import { RefreshCw, Scale } from 'lucide-react'
+import { Download, RefreshCw, Scale } from 'lucide-react'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import type { ExpandedState, OnChangeFn } from '@tanstack/react-table'
 import { Page, PageBody, PageHeader } from '@open-mercato/ui/backend/Page'
@@ -33,6 +33,7 @@ import {
   type TrialBalanceRow,
   type TrialBalanceTotals,
 } from '../../../lib/trialBalanceView'
+import { buildTrialBalanceCsv, trialBalanceCsvFilename } from '../../../lib/trialBalanceCsv'
 
 const PAGE_SIZE = 100
 const MAX_REPORT_PAGES = 50
@@ -41,7 +42,18 @@ const MAX_PERIOD_PAGES = 20
 type ReportState =
   | { status: 'idle' }
   | { status: 'loading' }
-  | { status: 'ready'; rows: TrialBalanceApiRow[]; totals: TrialBalanceTotals; zeroSumCheck: boolean; currencyId: string; truncated: boolean }
+  | {
+    status: 'ready'
+    rows: TrialBalanceApiRow[]
+    totals: TrialBalanceTotals
+    zeroSumCheck: boolean
+    currencyId: string
+    truncated: boolean
+    periodStart: string
+    periodEnd: string
+    fiscalYearStart: string
+    fiscalYearEnd: string
+  }
   | { status: 'problem'; problem: TrialBalanceProblem }
 
 type PeriodsState =
@@ -84,6 +96,18 @@ async function loadPeriods(): Promise<PeriodsState> {
     if (page >= (call.result?.totalPages ?? 1)) break
   }
   return { status: 'ready', periods }
+}
+
+function downloadCsv(filename: string, content: string) {
+  const blob = new Blob([content], { type: 'text/csv;charset=utf-8' })
+  const href = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = href
+  link.download = filename
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+  URL.revokeObjectURL(href)
 }
 
 function todayUtc(): string {
@@ -254,6 +278,10 @@ export default function TrialBalancePage() {
           zeroSumCheck: result.first.zeroSumCheck,
           currencyId: result.first.currencyId,
           truncated: result.truncated,
+          periodStart: result.first.periodStart,
+          periodEnd: result.first.periodEnd,
+          fiscalYearStart: result.first.fiscalYearStart,
+          fiscalYearEnd: result.first.fiscalYearEnd,
         })
       })
       .catch(() => {
@@ -368,6 +396,52 @@ export default function TrialBalancePage() {
   ) : null
 
   const refresh = () => setReloadToken((token) => token + 1)
+
+  const reportOrganizationName = payload?.currentOrganization?.name ?? null
+  const selectedPeriod = periods.find((period) => period.id === periodId) ?? null
+  const exportBlockedByTruncation = report.status === 'ready' && report.truncated
+  const canExport = report.status === 'ready' && !report.truncated && selectedPeriod !== null
+  const exportCsv = () => {
+    if (report.status !== 'ready' || report.truncated || !selectedPeriod) return
+    const csv = buildTrialBalanceCsv({
+      rows: report.rows,
+      totals: report.totals,
+      zeroSumCheck: report.zeroSumCheck,
+      organizationName: reportOrganizationName,
+      periodLabel: formatPeriodLabel(selectedPeriod, locale),
+      periodStart: report.periodStart,
+      periodEnd: report.periodEnd,
+      fiscalYearStart: report.fiscalYearStart,
+      fiscalYearEnd: report.fiscalYearEnd,
+      currencyCode,
+      generatedAt: new Date(),
+    }, t)
+    const prefix = t('ledger.reports.trialBalance.export.filePrefix', 'trial-balance')
+    downloadCsv(trialBalanceCsvFilename(prefix, reportOrganizationName, report.periodStart, report.periodEnd), csv)
+  }
+  const exportHint = exportBlockedByTruncation
+    ? t('ledger.reports.trialBalance.export.truncatedHint', 'The report is too long to export in full.')
+    : undefined
+  const exportButton = reportOrganizationId && periods.length > 0 ? (
+    <Button
+      type="button"
+      variant="outline"
+      onClick={exportCsv}
+      disabled={!canExport}
+      title={exportHint}
+      aria-label={exportHint ? `${t('ledger.reports.trialBalance.export.action', 'Export CSV')}. ${exportHint}` : undefined}
+      data-testid="trial-balance-export-csv"
+    >
+      <Download className="size-4" aria-hidden="true" />
+      {t('ledger.reports.trialBalance.export.action', 'Export CSV')}
+    </Button>
+  ) : null
+  const headerActions = periodSelect || exportButton ? (
+    <div className="flex flex-wrap items-center gap-2">
+      {periodSelect}
+      {exportButton}
+    </div>
+  ) : null
 
   let body: React.ReactNode = null
   if (periodsState.status === 'forbidden') {
@@ -504,7 +578,7 @@ export default function TrialBalancePage() {
             <Scale aria-hidden="true" />
           </KeyIcon>
         )}
-        actions={periodSelect}
+        actions={headerActions}
       />
       <PageBody>{body}</PageBody>
     </Page>
