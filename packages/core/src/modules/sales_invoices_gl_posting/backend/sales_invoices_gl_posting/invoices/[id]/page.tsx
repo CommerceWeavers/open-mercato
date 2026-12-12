@@ -438,6 +438,7 @@ export default function SalesInvoicePostingDetailPage({ params }: { params?: { i
                             onChange={(next) => setAccounts((current) => ({ ...current, [line.id]: next }))}
                             loadSuggestions={loadAccountOptions}
                             resolveLabel={resolveAccountLabel}
+                            allowCustomValues={false}
                             placeholder={t('sales_invoices_gl_posting.invoices.detail.lines.chooseAccount', 'Choose a revenue account')}
                             disabled={isPosting}
                             aria-required
