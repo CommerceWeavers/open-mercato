@@ -1,35 +1,36 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
-import { getAuthFromRequest } from '@open-mercato/shared/lib/auth/server'
+import { getAuthFromRequest, type AuthContext } from '@open-mercato/shared/lib/auth/server'
 import { CrudHttpError, isCrudHttpError } from '@open-mercato/shared/lib/crud/errors'
 import { resolveTranslations } from '@open-mercato/shared/lib/i18n/server'
 import { AdvisoryLockUnavailableError } from '@open-mercato/shared/lib/db/advisoryLock'
+import { getCommandInterceptorHttpRejection } from '@open-mercato/shared/lib/commands/errors'
 import {
   resolveOrganizationScopeForRequest,
   type OrganizationScope,
 } from '@open-mercato/core/modules/directory/utils/organizationScope'
-import type { SettingsScope } from './moduleConfig'
+import type { Translate } from './accounts'
 import { reportUnexpectedRouteError } from './routeRequest'
 
-const SETTINGS_ROUTE_FAILED = 'sales_invoices_gl_posting.settings_route_failed'
+export type RouteScope = { tenantId: string; organizationId: string }
 
-type Translate = (key: string, fallback: string) => string
-
-export type SettingsContext = {
+export type ScopedRouteContext = {
   container: Awaited<ReturnType<typeof createRequestContainer>>
-  scope: SettingsScope
+  auth: NonNullable<AuthContext>
+  scope: RouteScope
   organizationScope: OrganizationScope | null
   actorId: string
   translate: Translate
 }
 
 /**
- * Resolves the caller and the organization the settings routes act on: the
- * organization selected in the scope switcher (falling back to the caller's
- * home organization), which must lie inside the caller's organization filter.
+ * Resolves the authenticated tenant and the organization the request acts on
+ * (the selected organization, else the caller's own). Answers 401 without a
+ * tenant, 422 `ORGANIZATION_REQUIRED` without an organization and 403 when the
+ * organization is outside the caller's organization filter.
  */
-export async function resolveSettingsContext(req: Request): Promise<SettingsContext> {
+export async function resolveScopedRouteContext(req: Request): Promise<ScopedRouteContext> {
   const { translate } = await resolveTranslations()
   const container = await createRequestContainer()
   const auth = await getAuthFromRequest(req)
@@ -57,6 +58,7 @@ export async function resolveSettingsContext(req: Request): Promise<SettingsCont
     'system'
   return {
     container,
+    auth,
     scope: { tenantId: auth.tenantId, organizationId },
     organizationScope: organizationScope ?? null,
     actorId,
@@ -64,38 +66,40 @@ export async function resolveSettingsContext(req: Request): Promise<SettingsCont
   }
 }
 
+export type RouteMessage = { key: string; fallback: string }
+
+export type RouteErrorMessages = {
+  busy: RouteMessage
+  invalid: RouteMessage
+  failureCode: string
+}
+
 /**
- * Maps a settings route failure to a JSON response: a `CrudHttpError` keeps
- * its status and body, a `ZodError` is a translated 400, an unavailable
- * advisory lock is a translated 503, and anything else is reported to
- * telemetry and answered with a translated 500.
+ * Maps a route failure to a JSON response: a `CrudHttpError` keeps its status
+ * and body, a `ZodError` is 400 with the given invalid-request message, an
+ * unavailable advisory lock is 503 with the given busy message, anything else
+ * is logged, reported to telemetry under the given stable `failureCode` and
+ * answered with a translated 500.
  */
-export async function settingsErrorResponse(err: unknown, label: string) {
+export async function routeErrorResponse(err: unknown, label: string, messages: RouteErrorMessages) {
   if (isCrudHttpError(err)) {
     return NextResponse.json(err.body, { status: err.status })
   }
   const { translate } = await resolveTranslations()
   if (err instanceof z.ZodError) {
     return NextResponse.json(
-      {
-        error: translate('sales_invoices_gl_posting.errors.invalidRequest', 'The settings request is invalid.'),
-        details: err.issues,
-      },
+      { error: translate(messages.invalid.key, messages.invalid.fallback), details: err.issues },
       { status: 400 },
     )
   }
-  if (err instanceof AdvisoryLockUnavailableError) {
-    return NextResponse.json(
-      {
-        error: translate(
-          'sales_invoices_gl_posting.errors.settingsBusy',
-          'The settings are being saved by someone else. Try again.',
-        ),
-      },
-      { status: 503 },
-    )
+  const interceptorRejection = getCommandInterceptorHttpRejection(err)
+  if (interceptorRejection) {
+    return NextResponse.json(interceptorRejection.body, { status: interceptorRejection.status })
   }
-  reportUnexpectedRouteError(err, label, SETTINGS_ROUTE_FAILED)
+  if (err instanceof AdvisoryLockUnavailableError) {
+    return NextResponse.json({ error: translate(messages.busy.key, messages.busy.fallback) }, { status: 503 })
+  }
+  reportUnexpectedRouteError(err, label, messages.failureCode)
   return NextResponse.json(
     { error: translate('sales_invoices_gl_posting.errors.unexpected', 'Internal server error') },
     { status: 500 },

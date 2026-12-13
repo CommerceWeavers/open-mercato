@@ -3,10 +3,22 @@ import { z } from 'zod'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { OpenApiMethodDoc, OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi'
 import { listSettingsAccountOptions } from '../../../lib/settingsAccounts'
-import { resolveSettingsContext, settingsErrorResponse } from '../../../lib/settingsContext'
+import { resolveScopedRouteContext, routeErrorResponse } from '../../../lib/routeContext'
 
 export const metadata = {
   GET: { requireAuth: true, requireFeatures: ['sales_invoices_gl_posting.settings.manage'] },
+}
+
+const ACCOUNT_OPTIONS_ERRORS = {
+  busy: {
+    key: 'sales_invoices_gl_posting.errors.settingsBusy',
+    fallback: 'The settings are being saved by someone else. Try again.',
+  },
+  invalid: {
+    key: 'sales_invoices_gl_posting.errors.invalidRequest',
+    fallback: 'The settings request is invalid.',
+  },
+  failureCode: 'sales_invoices_gl_posting.settings_route_failed',
 }
 
 const accountOptionsQuerySchema = z.object({
@@ -25,14 +37,14 @@ const accountOptionsResponseSchema = z.object({
 
 async function GET(req: Request) {
   try {
-    const context = await resolveSettingsContext(req)
+    const context = await resolveScopedRouteContext(req)
     const url = new URL(req.url)
     const { search } = accountOptionsQuerySchema.parse({ search: url.searchParams.get('search') ?? undefined })
     const em = context.container.resolve('em') as EntityManager
     const items = await listSettingsAccountOptions(em, context.scope, search)
     return NextResponse.json({ items })
   } catch (err) {
-    return settingsErrorResponse(err, 'sales_invoices_gl_posting.settings.accounts.GET')
+    return routeErrorResponse(err, 'sales_invoices_gl_posting.settings.accounts.GET', ACCOUNT_OPTIONS_ERRORS)
   }
 }
 
