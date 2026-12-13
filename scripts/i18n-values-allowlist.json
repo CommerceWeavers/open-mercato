@@ -41,7 +41,11 @@
     },
     "es": {
       "auth.audit.resources.user.fields.roles": "Roles",
-      "data_exit.common.no": "No"
+      "data_exit.common.no": "No",
+      "ledger.reports.trialBalance.export.no": "No"
+    },
+    "ko": {
+      "ledger.reports.trialBalance.export.filePrefix": "trial-balance"
     },
     "pl": {
       "auth.audit.resources.user.fields.email": "Email",
