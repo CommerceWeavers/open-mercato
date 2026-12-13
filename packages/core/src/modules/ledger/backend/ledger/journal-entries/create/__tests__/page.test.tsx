@@ -9,6 +9,7 @@ const apiCallMock = jest.fn()
 const pushMock = jest.fn()
 const flashMock = jest.fn()
 const confirmMock = jest.fn()
+const mockComboboxLoaders: Record<string, (query?: string) => Promise<Array<{ value: string; label: string }>>> = {}
 let grantedFeatures: string[] = ['ledger.entries.view', 'ledger.entries.post', 'ledger.accounts.view', 'currencies.view']
 let currentOrganization: { id: string; name: string } | null = { id: 'org-a', name: 'Acme PL' }
 
@@ -56,9 +57,20 @@ jest.mock('@open-mercato/ui/primitives/date-picker', () => ({
   ),
 }))
 jest.mock('@open-mercato/ui/backend/inputs/ComboboxInput', () => ({
-  ComboboxInput: ({ id, value, onChange }: { id?: string; value: string; onChange: (next: string) => void }) => (
-    <input data-testid={id} value={value} onChange={(event) => onChange(event.target.value)} />
-  ),
+  ComboboxInput: ({
+    id,
+    value,
+    onChange,
+    loadSuggestions,
+  }: {
+    id?: string
+    value: string
+    onChange: (next: string) => void
+    loadSuggestions?: (query?: string) => Promise<Array<{ value: string; label: string }>>
+  }) => {
+    if (id && loadSuggestions) mockComboboxLoaders[id] = loadSuggestions
+    return <input data-testid={id} value={value} onChange={(event) => onChange(event.target.value)} />
+  },
 }))
 jest.mock('../../../../lib/idempotencyKey', () => ({
   ...jest.requireActual('../../../../lib/idempotencyKey'),
@@ -66,6 +78,7 @@ jest.mock('../../../../lib/idempotencyKey', () => ({
   releaseIdempotencyKey: jest.fn(),
 }))
 
+import { AUTH_IDENTITY_USER_STORAGE_KEY } from '@open-mercato/ui/backend/AuthSessionGuard'
 import CreateManualJournalEntryPage from '../page'
 import { releaseIdempotencyKey } from '../../../../lib/idempotencyKey'
 
@@ -97,6 +110,34 @@ function fillBalancedEntry() {
 
 let postResponse: { ok: boolean; status: number; result: unknown }
 
+const ACCOUNTS = [
+  { id: 'acc-1', number: '100', description: 'Kasa', organizationId: 'org-a' },
+  { id: 'acc-2', number: '130', description: 'Bank', organizationId: 'org-a' },
+  { id: 'acc-3', number: '700', description: 'Sprzedaż', organizationId: 'org-a' },
+]
+const ACCOUNT_OUTSIDE_FIRST_PAGE = { id: 'acc-9', number: '201', description: 'Rozrachunki', organizationId: 'org-a' }
+
+function recentKey(userId: string) {
+  return `om.ledger.recentAccounts.org-a.${userId}`
+}
+
+function storedRecent(userId: string): unknown {
+  const raw = window.localStorage.getItem(recentKey(userId))
+  return raw === null ? null : JSON.parse(raw)
+}
+
+async function suggestionsFor(query = '') {
+  const load = mockComboboxLoaders['manual-entry-line-0-account']
+  if (!load) throw new Error('no account suggestions loader')
+  return (await load(query)).map((option) => option.value)
+}
+
+async function submitForm() {
+  await act(async () => {
+    fireEvent.submit(screen.getByTestId('ledger-manual-entry-form'))
+  })
+}
+
 beforeEach(() => {
   grantedFeatures = ['ledger.entries.view', 'ledger.entries.post', 'ledger.accounts.view', 'currencies.view']
   currentOrganization = { id: 'org-a', name: 'Acme PL' }
@@ -107,7 +148,18 @@ beforeEach(() => {
   ;(releaseIdempotencyKey as jest.Mock).mockReset()
   postResponse = { ok: true, status: 201, result: { journalEntryId: 'je-1', sequenceNumber: 7 } }
   apiCallMock.mockReset()
+  window.localStorage.clear()
+  jest.restoreAllMocks()
+  for (const id of Object.keys(mockComboboxLoaders)) delete mockComboboxLoaders[id]
   apiCallMock.mockImplementation(async (url: string, init?: { method?: string }) => {
+    if (url.startsWith('/api/ledger/accounts?')) {
+      const ids = new URLSearchParams(url.split('?')[1]).get('ids')
+      if (ids) {
+        const wanted = ids.split(',')
+        return { ok: true, status: 200, result: { items: [...ACCOUNTS, ACCOUNT_OUTSIDE_FIRST_PAGE].filter((account) => wanted.includes(account.id)) } }
+      }
+      return { ok: true, status: 200, result: { items: ACCOUNTS } }
+    }
     if (url.startsWith('/api/currencies/currencies?')) {
       return { ok: true, status: 200, result: { items: [
         { id: 'c-b', code: 'EUR', decimalPlaces: 2, organizationId: 'org-b' },
@@ -358,5 +410,73 @@ describe('manual journal entry page', () => {
     })
     await waitFor(() => expect(screen.getByTestId('ledger-manual-entry-error')).toBeTruthy())
     expect(releaseIdempotencyKey).not.toHaveBeenCalled()
+  })
+})
+
+describe('recently used accounts', () => {
+  it('keeps the suggestion order and stores nothing without the signed-in user marker', async () => {
+    renderWithProviders(<CreateManualJournalEntryPage />)
+    expect(await suggestionsFor()).toEqual(['acc-1', 'acc-2', 'acc-3'])
+    fillBalancedEntry()
+    await submitForm()
+    await waitFor(() => expect(pushMock).toHaveBeenCalledWith('/backend/ledger/journal-entries/je-1'))
+    expect(Object.keys(window.localStorage).filter((key) => key.startsWith('om.ledger.recentAccounts'))).toEqual([])
+  })
+
+  it('remembers the accounts of a posted entry and suggests them first, also one outside the first page', async () => {
+    window.localStorage.setItem(AUTH_IDENTITY_USER_STORAGE_KEY, 'user-1')
+    window.localStorage.setItem(recentKey('user-1'), JSON.stringify(['acc-9', 'acc-3']))
+    renderWithProviders(<CreateManualJournalEntryPage />)
+    expect(await suggestionsFor()).toEqual(['acc-9', 'acc-3', 'acc-1', 'acc-2'])
+    fillBalancedEntry()
+    await submitForm()
+    await waitFor(() => expect(pushMock).toHaveBeenCalled())
+    expect(storedRecent('user-1')).toEqual(['acc-1', 'acc-2', 'acc-9', 'acc-3'])
+  })
+
+  it('does not reorder the suggestions for a typed query', async () => {
+    window.localStorage.setItem(AUTH_IDENTITY_USER_STORAGE_KEY, 'user-1')
+    window.localStorage.setItem(recentKey('user-1'), JSON.stringify(['acc-3']))
+    renderWithProviders(<CreateManualJournalEntryPage />)
+    expect(await suggestionsFor('1')).toEqual(['acc-1', 'acc-2', 'acc-3'])
+  })
+
+  it('stores nothing after a 400 or a cancelled confirmation', async () => {
+    window.localStorage.setItem(AUTH_IDENTITY_USER_STORAGE_KEY, 'user-1')
+    postResponse = { ok: false, status: 400, result: { error: 'Invalid entry' } }
+    renderWithProviders(<CreateManualJournalEntryPage />)
+    fillBalancedEntry()
+    await submitForm()
+    await waitFor(() => expect(postCalls()).toHaveLength(1))
+    confirmMock.mockResolvedValue(false)
+    await submitForm()
+    expect(postCalls()).toHaveLength(1)
+    expect(storedRecent('user-1')).toBeNull()
+  })
+
+  it('uses the user marker as it is when the suggestions open and when the entry is posted, not when the page rendered', async () => {
+    window.localStorage.setItem(AUTH_IDENTITY_USER_STORAGE_KEY, 'user-1')
+    window.localStorage.setItem(recentKey('user-1'), JSON.stringify(['acc-3']))
+    window.localStorage.setItem(recentKey('user-2'), JSON.stringify(['acc-2']))
+    renderWithProviders(<CreateManualJournalEntryPage />)
+    window.localStorage.setItem(AUTH_IDENTITY_USER_STORAGE_KEY, 'user-2')
+    expect(await suggestionsFor()).toEqual(['acc-2', 'acc-1', 'acc-3'])
+    fillBalancedEntry()
+    await submitForm()
+    await waitFor(() => expect(pushMock).toHaveBeenCalled())
+    expect(storedRecent('user-2')).toEqual(['acc-1', 'acc-2'])
+    expect(storedRecent('user-1')).toEqual(['acc-3'])
+  })
+
+  it('still posts and opens the entry when local storage throws', async () => {
+    window.localStorage.setItem(AUTH_IDENTITY_USER_STORAGE_KEY, 'user-1')
+    jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('QuotaExceededError')
+    })
+    renderWithProviders(<CreateManualJournalEntryPage />)
+    expect(await suggestionsFor()).toEqual(['acc-1', 'acc-2', 'acc-3'])
+    fillBalancedEntry()
+    await submitForm()
+    await waitFor(() => expect(pushMock).toHaveBeenCalledWith('/backend/ledger/journal-entries/je-1'))
   })
 })
