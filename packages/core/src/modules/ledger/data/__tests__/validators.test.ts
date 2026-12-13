@@ -44,6 +44,42 @@ describe('postJournalEntrySchema messages', () => {
   })
 })
 
+describe('postJournalEntrySchema type and references', () => {
+  const balanced = { ...baseEntry, lines: [line('debit', '10.00'), line('credit', '10.00')] }
+
+  it('accepts an OPENING entry and keeps its type', () => {
+    const result = postJournalEntrySchema.safeParse({ ...balanced, type: 'OPENING' })
+    expect(result.success).toBe(true)
+    expect(result.data?.type).toBe('OPENING')
+  })
+
+  it('rejects an unbalanced OPENING entry with the same i18n key as a NORMAL one', () => {
+    const unbalanced = { ...baseEntry, lines: [line('debit', '10.00'), line('credit', '9.99')] }
+    expect(issueKeys({ ...unbalanced, type: 'OPENING' })).toEqual(issueKeys(unbalanced))
+    expect(issueKeys({ ...unbalanced, type: 'OPENING' })).toContain('ledger.errors.journalEntryNotBalanced')
+  })
+
+  it('accepts a reference pair, omitted references and explicit nulls', () => {
+    const referenceId = uuid(9)
+    const given = postJournalEntrySchema.safeParse({ ...balanced, referenceType: 'sales_invoice', referenceId })
+    expect(given.success).toBe(true)
+    expect(given.data).toMatchObject({ referenceType: 'sales_invoice', referenceId })
+    const omitted = postJournalEntrySchema.safeParse(balanced)
+    expect(omitted.success).toBe(true)
+    expect(omitted.data?.referenceType).toBeUndefined()
+    expect(omitted.data?.referenceId).toBeUndefined()
+    const nulls = postJournalEntrySchema.safeParse({ ...balanced, referenceType: null, referenceId: null })
+    expect(nulls.success).toBe(true)
+    expect(nulls.data).toMatchObject({ referenceType: null, referenceId: null })
+  })
+
+  it('rejects the reserved journal_entry reference type with its i18n key', () => {
+    expect(issueKeys({ ...balanced, referenceType: 'journal_entry', referenceId: uuid(9) })).toContain(
+      'ledger.errors.referenceTypeReserved',
+    )
+  })
+})
+
 describe('validator i18n keys', () => {
   const moduleRoot = join(__dirname, '..', '..')
   const source = readFileSync(join(moduleRoot, 'data', 'validators.ts'), 'utf8')
