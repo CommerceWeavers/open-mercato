@@ -106,8 +106,9 @@ describe('POST /api/ledger/journal-entries — access control', () => {
     const { features } = await import('../../../acl')
     expect(features.map((feature) => feature.id)).toContain('ledger.entries.post')
     const { setup } = await import('../../../setup')
-    expect(setup.defaultRoleFeatures?.admin).toEqual(expect.arrayContaining(['ledger.entries.post']))
-    expect(setup.defaultRoleFeatures?.superadmin).toEqual(expect.arrayContaining(['ledger.entries.post']))
+    const { hasFeature } = await import('@open-mercato/shared/security/features')
+    expect(hasFeature(setup.defaultRoleFeatures?.admin, 'ledger.entries.post')).toBe(true)
+    expect(setup.defaultRoleFeatures?.superadmin).toEqual(expect.arrayContaining(['ledger.entries.view', 'ledger.entries.post']))
     expect(setup.defaultRoleFeatures?.employee ?? []).not.toContain('ledger.entries.post')
   })
 
