@@ -1,9 +1,3 @@
-const mockEntityIds = jest.fn()
-
-jest.mock('@open-mercato/shared/lib/encryption/entityIds', () => ({
-  getEntityIds: (...args: unknown[]) => mockEntityIds(...args),
-}))
-
 import {
   canViewInvoiceCustomers,
   customerNameFromSnapshot,
@@ -11,9 +5,12 @@ import {
   readInvoiceCustomersIfAllowed,
 } from '../invoiceCustomers'
 import type { QueryEngine } from '@open-mercato/shared/lib/query/types'
+import { CrudHttpError } from '@open-mercato/shared/lib/crud/errors'
+import { registerEntityIds } from '@open-mercato/shared/lib/encryption/entityIds'
 
 const SCOPE = { tenantId: 'tenant-1', organizationId: 'org-1' }
 const SALES_IDS = { sales: { sales_invoice: 'sales:sales_invoice', sales_order: 'sales:sales_order' } }
+const translate = (_key: string, fallback?: string) => fallback ?? _key
 
 type Row = Record<string, unknown>
 
@@ -28,7 +25,7 @@ function engineWith(invoices: Row[], orders: Row[]) {
 
 beforeEach(() => {
   jest.resetAllMocks()
-  mockEntityIds.mockReturnValue(SALES_IDS)
+  registerEntityIds(SALES_IDS)
 })
 
 describe('customerNameFromSnapshot', () => {
@@ -63,7 +60,7 @@ describe('readInvoiceCustomers', () => {
       ],
       [{ id: 'ord-1', customer_snapshot: { customer: { displayName: 'Acme' } } }],
     )
-    const customers = await readInvoiceCustomers(engine, SCOPE, ['inv-1', 'inv-2', 'inv-3', 'inv-4'])
+    const customers = await readInvoiceCustomers(engine, SCOPE, ['inv-1', 'inv-2', 'inv-3', 'inv-4'], translate)
     expect(Object.fromEntries(customers)).toEqual({
       'inv-1': { name: 'Acme' },
       'inv-2': { name: 'Acme' },
@@ -89,16 +86,31 @@ describe('readInvoiceCustomers', () => {
   it('reads more than one hundred invoices in batches of one hundred', async () => {
     const ids = Array.from({ length: 150 }, (_, index) => `inv-${index}`)
     const { engine, query } = engineWith(ids.map((id) => ({ id, order_id: null })), [])
-    const customers = await readInvoiceCustomers(engine, SCOPE, ids)
+    const customers = await readInvoiceCustomers(engine, SCOPE, ids, translate)
     expect(customers.size).toBe(150)
     expect(query).toHaveBeenCalledTimes(2)
     expect(query.mock.calls.map(([, options]) => options.filters.id.$in.length)).toEqual([100, 50])
   })
 
-  it('reads nothing without the sales order entity', async () => {
-    mockEntityIds.mockReturnValue({ sales: { sales_invoice: 'sales:sales_invoice' } })
+  it('answers 503 when the registered entity ids have no sales order', async () => {
+    registerEntityIds({ sales: { sales_invoice: 'sales:sales_invoice' } })
     const { engine, query } = engineWith([], [])
-    expect((await readInvoiceCustomers(engine, SCOPE, ['inv-1'])).size).toBe(0)
+    const read = readInvoiceCustomers(engine, SCOPE, ['inv-1'], translate)
+    await expect(read).rejects.toBeInstanceOf(CrudHttpError)
+    await expect(read).rejects.toMatchObject({ status: 503, body: { code: 'SALES_MODULE_UNAVAILABLE' } })
+    expect(query).not.toHaveBeenCalled()
+  })
+
+  it('answers 503 when no sales entity ids are registered', async () => {
+    registerEntityIds({})
+    const { engine } = engineWith([], [])
+    await expect(readInvoiceCustomers(engine, SCOPE, ['inv-1'], translate)).rejects.toMatchObject({ status: 503 })
+  })
+
+  it('reads nothing and checks no entity ids for an empty invoice list', async () => {
+    registerEntityIds({})
+    const { engine, query } = engineWith([], [])
+    expect((await readInvoiceCustomers(engine, SCOPE, [], translate)).size).toBe(0)
     expect(query).not.toHaveBeenCalled()
   })
 })
@@ -113,7 +125,7 @@ describe('reading customers only with sales.orders.view', () => {
     const container = {
       resolve: (name: string) => (name === 'rbacService' ? { userHasAllFeatures } : engine),
     }
-    return { context: { container, auth: { sub }, scope: SCOPE }, query, userHasAllFeatures }
+    return { context: { container, auth: { sub }, scope: SCOPE, translate }, query, userHasAllFeatures }
   }
 
   it('checks sales.orders.view in the selected organization', async () => {

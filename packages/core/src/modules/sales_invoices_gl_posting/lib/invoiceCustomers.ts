@@ -2,7 +2,8 @@ import type { EntityId } from '@open-mercato/shared/modules/entities'
 import { getEntityIds } from '@open-mercato/shared/lib/encryption/entityIds'
 import type { QueryEngine } from '@open-mercato/shared/lib/query/types'
 import type { RbacService } from '@open-mercato/core/modules/auth/services/rbacService'
-import { INVOICE_READ_BATCH_SIZE, type InvoiceReadScope } from './invoiceReadModel'
+import type { Translate } from './accounts'
+import { INVOICE_READ_BATCH_SIZE, salesModuleUnavailableError, type InvoiceReadScope } from './invoiceReadModel'
 import { CUSTOMER_VIEW_FEATURE } from './invoicePostingView.client'
 
 export type InvoiceCustomerView = { name: string }
@@ -13,6 +14,7 @@ type CustomerReadContext = {
   container: { resolve: (name: string) => unknown }
   auth: { sub?: unknown }
   scope: InvoiceReadScope
+  translate: Translate
 }
 
 function scopeOptions(scope: InvoiceReadScope) {
@@ -65,13 +67,15 @@ export async function readInvoiceCustomers(
   queryEngine: QueryEngine,
   scope: InvoiceReadScope,
   invoiceIds: readonly string[],
+  translate: Translate,
 ): Promise<InvoiceCustomerMap> {
   const customers: InvoiceCustomerMap = new Map()
+  const uniqueInvoiceIds = [...new Set(invoiceIds)]
+  if (uniqueInvoiceIds.length === 0) return customers
   const ids = getEntityIds(false) as Record<string, Record<string, string> | undefined>
   const invoiceEntity = ids.sales?.sales_invoice
   const orderEntity = ids.sales?.sales_order
-  const uniqueInvoiceIds = [...new Set(invoiceIds)]
-  if (!invoiceEntity || !orderEntity || uniqueInvoiceIds.length === 0) return customers
+  if (!invoiceEntity || !orderEntity) throw salesModuleUnavailableError(translate)
 
   const orderByInvoice = new Map<string, string>()
   for (const chunk of chunksOf(uniqueInvoiceIds, INVOICE_READ_BATCH_SIZE)) {
@@ -126,5 +130,5 @@ export async function readInvoiceCustomersIfAllowed(
 ): Promise<InvoiceCustomerMap> {
   if (invoiceIds.length === 0 || !(await canViewInvoiceCustomers(context))) return new Map()
   const queryEngine = context.container.resolve('queryEngine') as QueryEngine
-  return readInvoiceCustomers(queryEngine, context.scope, invoiceIds)
+  return readInvoiceCustomers(queryEngine, context.scope, invoiceIds, context.translate)
 }
