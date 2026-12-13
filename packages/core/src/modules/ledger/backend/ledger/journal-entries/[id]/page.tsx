@@ -25,6 +25,9 @@ import {
   formatPeriodLabel,
   type FiscalPeriodSummary,
 } from '../../../lib/journalEntryDetail'
+import { REVERSE_FEATURES, reverseAvailability } from '../../../lib/reverseEntryAction'
+import { ReverseEntryButton } from '../../../lib/ReverseEntryButton'
+import { useSelectedOrganizationId } from '../../../lib/selectedOrganization'
 
 type JournalEntryType = 'NORMAL' | 'OPENING' | 'CLOSING' | 'REVERSAL'
 
@@ -130,6 +133,9 @@ export default function JournalEntryDetailPage({ params }: { params?: { id?: str
   const canViewPeriods = hasFeature(payload?.grantedFeatures, 'ledger.periods.view')
   const canViewAccounts = hasFeature(payload?.grantedFeatures, 'ledger.accounts.view')
   const canViewCurrencies = hasFeature(payload?.grantedFeatures, 'currencies.view')
+  const canPostEntries = hasFeature(payload?.grantedFeatures, REVERSE_FEATURES[0])
+  const canViewEntries = hasFeature(payload?.grantedFeatures, REVERSE_FEATURES[1])
+  const selectedOrganizationId = useSelectedOrganizationId()
 
   const [entry, setEntry] = React.useState<JournalEntryDetail | null>(null)
   const [original, setOriginal] = React.useState<EntryRef | null>(null)
@@ -286,6 +292,13 @@ export default function JournalEntryDetailPage({ params }: { params?: { id?: str
     ? `${documentParts}${entry.documentDate ? ` (${formatLongDate(entry.documentDate, locale)})` : ''}`
     : '—'
   const typeText = typeLabel(entry.type, t)
+  const reverse = reverseAvailability({
+    entry,
+    hasReversal: reversal !== null,
+    canPost: canPostEntries,
+    canView: canViewEntries,
+    selectedOrganizationId,
+  })
 
   return (
     <Page>
@@ -451,7 +464,7 @@ export default function JournalEntryDetailPage({ params }: { params?: { id?: str
             )}
           </SectionCard>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-start gap-3">
             {canViewAccounts ? (
               <Button variant="outline" asChild>
                 <Link href="/backend/ledger/accounts">
@@ -461,6 +474,13 @@ export default function JournalEntryDetailPage({ params }: { params?: { id?: str
               </Button>
             ) : null}
             <VersionHistoryAction config={historyConfig} t={t} autoCheckAcl />
+            {reverse.visible ? (
+              <ReverseEntryButton
+                entry={entry}
+                disabledReason={reverse.disabledReason}
+                reversalSequenceNumber={reversal?.sequenceNumber ?? null}
+              />
+            ) : null}
           </div>
         </div>
       </PageBody>
