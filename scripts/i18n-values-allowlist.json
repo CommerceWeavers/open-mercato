@@ -16,6 +16,7 @@
     "content.legalDocuments.publicAccess.hostnamePlaceholder": "legal.example.com",
     "directory.legalEntity.placeholders.email": "privacy@example.com",
     "gateway_autopay.credentials.hashAlgorithm.options.sha512": "SHA-512",
+    "ledger.journal_entries.detail.subtitle": "{{type}} · {{description}}",
     "sales.recurring.totalLabel": "{label} ({interval})",
     "storage_s3.credentials.accessKeyId.placeholder": "AKIAIOSFODNN7EXAMPLE",
     "storage_s3.credentials.region.placeholder": "eu-central-1",
@@ -32,6 +33,7 @@
       "content.legalDocuments.filters.status": "Status",
       "content.legalDocuments.publicAccess.hostnameLabel": "Hostname",
       "data_exit.list.columns.status": "Status",
+      "ledger.accounts.list.columns.status": "Status",
       "security.admin.portalMfa.enforcement.optional": "Optional",
       "security.admin.portalMfa.fields.status": "Status",
       "security.admin.portalMfa.methods.passkey": "Passkey",
@@ -49,6 +51,7 @@
       "content.legalDocuments.filters.status": "Status",
       "data_exit.form.tenant": "Tenant",
       "data_exit.list.columns.status": "Status",
+      "ledger.accounts.list.columns.status": "Status",
       "security.admin.portalMfa.fields.status": "Status"
     }
   }
