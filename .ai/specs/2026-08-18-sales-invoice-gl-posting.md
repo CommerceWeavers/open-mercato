@@ -1795,6 +1795,9 @@ changes (#7202).
 - **API-only in Phase 1.** There is no UI button to post an invoice until
   `sales` has an invoice surface (Backend Pages). Posting is done through
   the route by an integration or an operator script.
+  **Revised 2026-12-12:** the MVP adds posting screens in this module's
+  own backend pages (see Changelog 2026-12-12, "Posting screens"); they do
+  not depend on an invoice surface in `sales`.
 
 - **FX conversion depends on a `sales` column this module does not own.**
   A foreign-currency invoice can only post once
@@ -2453,3 +2456,12 @@ Not yet re-reviewed after these edits.
 - Risks: the interceptor/posting race now names the remaining check-before, write-after window as the accepted first-implementation risk (TC-SIGP-006 third case, `test.fail`), with an extension point in `sales` as the target.
 - Risks: new entry, a composed posting call (`ctx.transactionalEm`) is refused before any read or write.
 - Confirmation flags name the area (domain, architecture) only.
+
+### 2026-12-12 (cont.) — Posting screens in the MVP
+
+- **Decision:** an accountant posts an invoice from this module's backend pages instead of only through the route. `sales` still has no invoice surface; the screens read invoices and lines through the query engine (`lib/invoiceReadModel`), as the posting command does.
+- ACL: new feature `sales_invoices_gl_posting.invoices.view` for reading invoices and their posting status.
+- Read routes: `GET /api/sales_invoices_gl_posting/invoices` (posting status filter `all`, `posted`, `unposted`, `attention`; search, sort, paging), `GET /api/sales_invoices_gl_posting/invoices/:salesInvoiceId` (one invoice with its lines) and `GET /api/sales_invoices_gl_posting/invoices/account-options` (revenue accounts of the selected organization).
+- Backend pages: the invoice list with posting status and "Needs attention", and the invoice detail with a revenue account per line and "Post" (needs `sales_invoices_gl_posting.invoices.post` and `ledger.accounts.view`, posting enabled, no blockers and a ready invoice), with a confirmation and a link to the journal entry after posting.
+- The "needs attention" check uses the same rules as the posting command; a parity test keeps them aligned.
+- Still out of scope: the customer on the invoice detail, recently used revenue accounts, foreign-currency posting.
