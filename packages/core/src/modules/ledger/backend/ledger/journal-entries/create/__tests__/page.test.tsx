@@ -172,7 +172,8 @@ describe('manual journal entry page', () => {
     change('manual-entry-line-1-account', 'acc-2')
     changeById('manual-entry-line-1-credit', '99.99')
     expect(post.disabled).toBe(true)
-    expect(screen.getByTestId('ledger-manual-entry-balance').textContent).toContain('0.01')
+    expect(screen.getByTestId('ledger-manual-entry-balance').textContent).toBe('Not balanced')
+    expect(screen.getByTestId('ledger-manual-entry-blockers').textContent).toContain('0.01')
     expect(screen.getByTestId('ledger-manual-entry-total-debit').textContent).toBe('100.00')
     changeById('manual-entry-line-1-credit', '100')
     expect(post.disabled).toBe(false)
@@ -243,6 +244,53 @@ describe('manual journal entry page', () => {
     expect(confirmMock).toHaveBeenCalledTimes(2)
   })
 
+  it('shows no blockers card on an untouched form', () => {
+    renderWithProviders(<CreateManualJournalEntryPage />)
+    expect(screen.queryByTestId('ledger-manual-entry-blockers')).toBeNull()
+  })
+
+  it('lists why the entry cannot be posted, naming the line of each line problem', async () => {
+    renderWithProviders(<CreateManualJournalEntryPage />)
+    await waitFor(() => expect(screen.getByText('Debit PLN')).toBeTruthy())
+    change('manual-entry-line-0-account', 'acc-1')
+    changeById('manual-entry-line-0-debit', '100')
+    changeById('manual-entry-line-1-credit', '99.99')
+    const card = screen.getByTestId('ledger-manual-entry-blockers')
+    const items = Array.from(card.querySelectorAll('li')).map((item) => item.textContent)
+    expect(items).toEqual([
+      'Enter a description.',
+      'Debits and credits differ by 0.01 PLN.',
+      'Line 2: Choose an account.',
+    ])
+    expect((screen.getByTestId('ledger-manual-entry-post') as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('names the difference without a currency code when the base currency cannot be read', () => {
+    grantedFeatures = ['ledger.entries.view', 'ledger.entries.post', 'ledger.accounts.view']
+    renderWithProviders(<CreateManualJournalEntryPage />)
+    change('manual-entry-line-0-account', 'acc-1')
+    changeById('manual-entry-line-0-debit', '100')
+    changeById('manual-entry-line-1-credit', '99.99')
+    const items = Array.from(screen.getByTestId('ledger-manual-entry-blockers').querySelectorAll('li')).map((item) => item.textContent)
+    expect(items).toContain('Debits and credits differ by 0.01.')
+  })
+
+  it('lists the header problems after a submit attempt on an empty form', async () => {
+    renderWithProviders(<CreateManualJournalEntryPage />)
+    await act(async () => {
+      fireEvent.submit(screen.getByTestId('ledger-manual-entry-form'))
+    })
+    const items = Array.from(screen.getByTestId('ledger-manual-entry-blockers').querySelectorAll('li')).map((item) => item.textContent)
+    expect(items).toEqual(['Enter a description.', 'Add at least two lines.'])
+  })
+
+  it('removes the blockers card once the entry can be posted', async () => {
+    renderWithProviders(<CreateManualJournalEntryPage />)
+    fillBalancedEntry()
+    expect(screen.queryByTestId('ledger-manual-entry-blockers')).toBeNull()
+    expect((screen.getByTestId('ledger-manual-entry-post') as HTMLButtonElement).disabled).toBe(false)
+  })
+
   it('does not ask for confirmation while the entry is incomplete', async () => {
     renderWithProviders(<CreateManualJournalEntryPage />)
     await act(async () => {
@@ -269,6 +317,25 @@ describe('manual journal entry page', () => {
     expect(screen.getByTestId('ledger-manual-entry-line-1-errors').textContent).toContain('Server says credit')
     expect(pushMock).not.toHaveBeenCalled()
     expect((screen.getByTestId('ledger-manual-entry-post') as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('clears the 400 details once a field is edited', async () => {
+    postResponse = { ok: false, status: 400, result: {
+      error: 'Invalid entry',
+      details: [
+        { path: ['description'], message: 'Server says description' },
+        { path: ['lines', 1, 'credit'], message: 'Server says credit' },
+      ],
+    } }
+    renderWithProviders(<CreateManualJournalEntryPage />)
+    fillBalancedEntry()
+    await act(async () => {
+      fireEvent.submit(screen.getByTestId('ledger-manual-entry-form'))
+    })
+    await waitFor(() => expect(screen.getByText('Server says description')).toBeTruthy())
+    changeById('manual-entry-line-1-credit', '100.00')
+    expect(screen.queryByText('Server says description')).toBeNull()
+    expect(screen.queryByTestId('ledger-manual-entry-line-1-errors')).toBeNull()
   })
 
   it('keeps the filled form and shows the server text of a 422', async () => {

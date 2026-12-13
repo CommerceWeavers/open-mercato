@@ -318,12 +318,35 @@ export default function CreateManualJournalEntryPage() {
     ? t('ledger.journal_entries.create.balance.tooFewLines', 'Add at least two lines.')
     : summary.balanced
       ? t('ledger.journal_entries.create.balance.balanced', 'Balanced')
-      : t('ledger.journal_entries.create.balance.difference', 'Not balanced: difference {{amount}} {{currency}}', {
-          amount: toDisplay(absoluteDifference),
-          currency: currencyCode,
-        })
+      : t('ledger.journal_entries.create.balance.notBalanced', 'Not balanced')
   const isBalanced = summary.balanced && summary.filledLineCount >= 2
   const postDisabled = submitting || !summary.canPost
+  const postBlockers: string[] = []
+  if (!summary.canPost && (touched || summary.filledLineCount > 0)) {
+    for (const problem of summary.problems) {
+      const mapped = headerProblem(problem, t)
+      if (mapped) postBlockers.push(mapped.message)
+    }
+    if (summary.problems.includes('tooFewLines')) postBlockers.push(t('ledger.journal_entries.create.balance.tooFewLines', 'Add at least two lines.'))
+    if (summary.problems.includes('notBalanced') && summary.differenceUnits !== 0n) {
+      postBlockers.push(currencyCode
+        ? t('ledger.journal_entries.create.blockers.notBalanced', 'Debits and credits differ by {{amount}} {{currency}}.', {
+            amount: toDisplay(absoluteDifference),
+            currency: currencyCode,
+          })
+        : t('ledger.journal_entries.create.blockers.notBalancedNoCurrency', 'Debits and credits differ by {{amount}}.', {
+            amount: toDisplay(absoluteDifference),
+          }))
+    }
+    form.lines.forEach((line, index) => {
+      for (const problem of summary.lineProblems[line.key] ?? []) {
+        postBlockers.push(t('ledger.journal_entries.create.blockers.line', 'Line {{line}}: {{problem}}', {
+          line: index + 1,
+          problem: lineProblemMessage(problem, t, decimalPlaces),
+        }))
+      }
+    })
+  }
 
   return (
     <Page>
@@ -532,6 +555,19 @@ export default function CreateManualJournalEntryPage() {
               {t('ledger.journal_entries.create.action.addLine', 'Add line')}
             </Button>
           </section>
+
+          {postBlockers.length > 0 && !submitting ? (
+            <Alert status="warning" data-testid="ledger-manual-entry-blockers">
+              <AlertTitle>{t('ledger.journal_entries.create.blockers.title', 'Cannot post yet')}</AlertTitle>
+              <AlertDescription>
+                <ul className="list-disc space-y-1 pl-5">
+                  {[...new Set(postBlockers)].map((message) => (
+                    <li key={message}>{message}</li>
+                  ))}
+                </ul>
+              </AlertDescription>
+            </Alert>
+          ) : null}
 
           {serverErrors.form ? (
             <Alert status="error" data-testid="ledger-manual-entry-error">
