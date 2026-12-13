@@ -107,6 +107,16 @@ export default function SalesInvoicePostingListPage() {
           </Link>
         ),
       },
+      ...(permissions.canViewCustomer
+        ? ([
+            {
+              id: 'customer',
+              header: t('sales_invoices_gl_posting.invoices.list.columns.customer', 'Customer'),
+              enableSorting: false,
+              cell: ({ row }) => row.original.customer?.name ?? '—',
+            },
+          ] as ColumnDef<InvoiceRow>[])
+        : []),
       {
         id: 'issueDate',
         accessorKey: 'issueDate',
@@ -158,7 +168,7 @@ export default function SalesInvoicePostingListPage() {
         },
       },
     ],
-    [t, locale, permissions.canOpenEntry],
+    [t, locale, permissions.canOpenEntry, permissions.canViewCustomer],
   )
 
   const header = (

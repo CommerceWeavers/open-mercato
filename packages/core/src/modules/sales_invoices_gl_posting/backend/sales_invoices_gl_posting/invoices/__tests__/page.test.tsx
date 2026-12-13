@@ -73,6 +73,7 @@ function invoice(id: string, extra: Record<string, unknown> = {}) {
     posting: null,
     attentionReasons: [],
     operationDateRequired: false,
+    customer: null,
     ...extra,
   }
 }
@@ -151,4 +152,22 @@ it('shows the empty state and the server error', async () => {
   apiCallMock.mockResolvedValue({ ok: false, status: 503, result: { error: 'Sales module disabled', code: 'SALES_MODULE_UNAVAILABLE' } })
   renderWithProviders(<SalesInvoicePostingListPage />)
   await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Sales module disabled'))
+})
+
+it('shows the customer column with sales.orders.view, with a dash for an invoice without a customer', async () => {
+  chromePayload = { grantedFeatures: ['sales_invoices_gl_posting.invoices.view', 'sales.orders.view'], currentOrganization: { id: 'org-a' } }
+  respond({ items: [invoice('1', { customer: { name: 'Acme Sp. z o.o.' } }), invoice('2')], total: 2 })
+  renderWithProviders(<SalesInvoicePostingListPage />)
+  await screen.findByText('FS/2026/12/1')
+  const rows = screen.getAllByTestId('row')
+  expect(rows[0].children[1].textContent).toBe('Acme Sp. z o.o.')
+  expect(rows[1].children[1].textContent).toBe('—')
+})
+
+it('hides the customer column without sales.orders.view', async () => {
+  respond({ items: [invoice('1', { customer: { name: 'Acme Sp. z o.o.' } }), invoice('2')], total: 2 })
+  renderWithProviders(<SalesInvoicePostingListPage />)
+  await screen.findByText('FS/2026/12/1')
+  expect(screen.queryByText('Acme Sp. z o.o.')).toBeNull()
+  expect(screen.getAllByTestId('row')[1].children[1].textContent).not.toBe('—')
 })

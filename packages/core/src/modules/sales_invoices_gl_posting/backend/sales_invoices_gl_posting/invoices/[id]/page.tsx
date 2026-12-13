@@ -343,6 +343,11 @@ export default function SalesInvoicePostingDetailPage({ params }: { params?: { i
               <ReadOnlyField label={t('sales_invoices_gl_posting.invoices.detail.field.number', 'Invoice number')}>
                 {invoice.invoiceNumber}
               </ReadOnlyField>
+              {permissions.canViewCustomer ? (
+                <ReadOnlyField label={t('sales_invoices_gl_posting.invoices.detail.field.customer', 'Customer')}>
+                  {detail.customer?.name ?? '—'}
+                </ReadOnlyField>
+              ) : null}
               <ReadOnlyField label={t('sales_invoices_gl_posting.invoices.detail.field.issueDate', 'Issue date')}>
                 {formatDay(invoice.issueDate, locale)}
               </ReadOnlyField>
