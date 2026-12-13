@@ -26,7 +26,8 @@ import { hasFeature } from '@open-mercato/shared/security/features'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { useOrganizationScopeVersion } from '@open-mercato/shared/lib/frontend/useOrganizationScope'
 import { formatAmountUnits } from '../../../../lib/decimalAmount'
-import { loadLedgerAccountOptions } from '../../../lib/optionLoaders'
+import { loadLedgerAccountLabelsByIds, loadLedgerAccountOptions } from '../../../lib/optionLoaders'
+import { readRecentAccountIds, rememberRecentAccounts, withRecentAccountsFirst } from '../../../../lib/recentAccounts'
 import { OrganizationRequiredNotice } from '../../../lib/OrganizationRequiredNotice'
 import { useSelectedOrganizationId } from '../../../lib/selectedOrganization'
 import { acquireIdempotencyKey, readIdempotencyErrorCode, releaseIdempotencyKey, settlesIntent } from '../../../lib/idempotencyKey'
@@ -205,9 +206,14 @@ export default function CreateManualJournalEntryPage() {
 
   const loadAccounts = React.useCallback(
     async (query?: string): Promise<ComboboxOption[]> => {
-      const options = await loadLedgerAccountOptions(query, { organizationId })
-      for (const option of options) accountLabels.current.set(String(option.value), String(option.label))
-      return options.map((option) => ({ value: String(option.value), label: String(option.label) }))
+      const loaded = await loadLedgerAccountOptions(query, { organizationId })
+      const options = loaded.map((option) => ({ value: String(option.value), label: String(option.label) }))
+      const recentIds = !query?.trim() && organizationId ? readRecentAccountIds(organizationId) : []
+      const missingIds = recentIds.filter((id) => !options.some((option) => option.value === id))
+      const recentLabels = missingIds.length ? await loadLedgerAccountLabelsByIds(missingIds) : {}
+      const ordered = withRecentAccountsFirst(options, recentIds, recentLabels)
+      for (const option of ordered) accountLabels.current.set(option.value, option.label)
+      return ordered
     },
     [organizationId],
   )
@@ -245,6 +251,7 @@ export default function CreateManualJournalEntryPage() {
           if (settlesIntent(call.status, readIdempotencyErrorCode(call.result))) releaseIdempotencyKey(MANUAL_ENTRY_INTENT)
           const journalEntryId = call.ok ? call.result?.journalEntryId : undefined
           if (journalEntryId) {
+            rememberRecentAccounts(organizationId, body.lines.map((line) => line.accountId))
             flash(t('ledger.journal_entries.create.flash.posted', 'Journal entry no. {{number}} posted', { number: call.result?.sequenceNumber ?? '' }), 'success')
             router.push(`/backend/ledger/journal-entries/${encodeURIComponent(journalEntryId)}`)
             return
