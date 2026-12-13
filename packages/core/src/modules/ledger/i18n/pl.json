@@ -156,6 +156,7 @@
   "ledger.errors.fiscalPeriodOverlap": "Ten zakres dat pokrywa się z istniejącym okresem obrachunkowym tej organizacji.",
   "ledger.errors.fiscalPeriodStartNotFirstOfMonth": "Data początkowa musi być pierwszym dniem miesiąca.",
   "ledger.errors.fiscalPeriodStartRequired": "Data początkowa jest wymagana.",
+  "ledger.errors.forbidden": "Nie masz uprawnienia do wykonania tej czynności.",
   "ledger.errors.importOrganizationSelectionUnavailable": "Wybrana organizacja nie jest już dostępna. Wybierz organizację i spróbuj ponownie.",
   "ledger.errors.importRequiresSingleOrganization": "Przed importem domyślnego planu kont wybierz jedną organizację.",
   "ledger.errors.internal": "Błąd wewnętrzny serwera",
