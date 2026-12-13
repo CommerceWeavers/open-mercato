@@ -169,6 +169,23 @@ export const reverseJournalEntrySchema = z.object({
 
 export type ReverseJournalEntryInput = z.infer<typeof reverseJournalEntrySchema>
 
+// `POST /api/ledger/journal-entries/:id/reverse` body. The reversal date is
+// not a field: the route posts it on the database's current UTC day.
+export const reverseJournalEntryRequestSchema = z.strictObject({
+  description: z
+    .string()
+    .refine((value) => value.trim().length > 0 && value.length <= 1000, {
+      message: '[internal] description must be 1 to 1000 characters.',
+      params: {
+        i18nKey: 'ledger.journal_entries.reverse.errors.descriptionLength',
+        i18nFallback: 'The reversal description must have 1 to 1000 characters.',
+      },
+    })
+    .optional(),
+})
+
+export type ReverseJournalEntryRequest = z.infer<typeof reverseJournalEntryRequestSchema>
+
 
 // `createFiscalPeriod` input. `isLocked` is never settable on create — it
 // always starts `false` (see API Contracts).

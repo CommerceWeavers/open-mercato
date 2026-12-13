@@ -25,6 +25,7 @@ import type { CommandHandler, CommandRuntimeContext } from '@open-mercato/shared
 import { registerCommand } from '@open-mercato/shared/lib/commands'
 import { ensureOrganizationScope, ensureTenantScope } from '@open-mercato/shared/lib/commands/scope'
 import { CrudHttpError, conflict, isUniqueViolation } from '@open-mercato/shared/lib/crud/errors'
+import { LEDGER_ERROR_CODES, withErrorCode } from '../lib/ledgerErrorCodes'
 import { resolveTranslations } from '@open-mercato/shared/lib/i18n/server'
 import type { TranslateWithFallbackFn } from '@open-mercato/shared/lib/i18n/translate'
 import { FiscalPeriod, JournalEntry, JournalEntryLine, LedgerAccount, type JournalEntryType } from '../data/entities'
@@ -178,6 +179,7 @@ async function requireCoveringUnlockedFiscalPeriod(
         'ledger.errors.noFiscalPeriodForOperationDate',
         'No fiscal period covers this operation date. Create one before posting.',
       ),
+      code: LEDGER_ERROR_CODES.noFiscalPeriod,
     })
   }
   if (period.isLocked) {
@@ -186,6 +188,7 @@ async function requireCoveringUnlockedFiscalPeriod(
         'ledger.errors.fiscalPeriodLocked',
         'The fiscal period covering this operation date is locked.',
       ),
+      code: LEDGER_ERROR_CODES.fiscalPeriodLocked,
     })
   }
 }
@@ -472,8 +475,9 @@ export async function runPostJournalEntry(
     // narrowly. Maps it the same way `isBalanceTriggerViolation` above
     // maps the balance-trigger's own last-resort DB guard.
     if (isUniqueViolation(err, 'journal_entries_single_reversal_idx')) {
-      throw conflict(
-        translate('ledger.errors.journalEntryAlreadyReversed', 'This journal entry has already been reversed.'),
+      throw withErrorCode(
+        conflict(translate('ledger.errors.journalEntryAlreadyReversed', 'This journal entry has already been reversed.')),
+        LEDGER_ERROR_CODES.journalEntryAlreadyReversed,
       )
     }
     throw err
