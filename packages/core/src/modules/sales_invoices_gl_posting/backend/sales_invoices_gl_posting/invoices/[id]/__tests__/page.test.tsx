@@ -81,6 +81,7 @@ function detail(extra: Record<string, unknown> = {}) {
     operationDateRequired: false,
     defaultOperationDate: '2026-12-01',
     organization,
+    customer: null,
     ...extra,
   }
 }
@@ -213,4 +214,25 @@ it('shows not found for an invoice of another organization', async () => {
   apiCallMock.mockResolvedValue({ ok: false, status: 404, result: { code: 'INVOICE_NOT_FOUND' } })
   renderWithProviders(<SalesInvoicePostingDetailPage params={{ id: 'inv-1' }} />)
   expect(await screen.findByText('Sales invoice not found in this organization.')).toBeTruthy()
+})
+
+it('shows the customer with sales.orders.view, with a dash when the invoice has none', async () => {
+  chromePayload = { grantedFeatures: [...POSTER, 'sales.orders.view'], currentOrganization: { id: 'org-a' } }
+  serve([detail({ customer: { name: 'Acme Sp. z o.o.' } })])
+  const first = renderWithProviders(<SalesInvoicePostingDetailPage params={{ id: 'inv-1' }} />)
+  expect(await screen.findByText('Acme Sp. z o.o.')).toBeTruthy()
+  expect(screen.getByText('Customer')).toBeTruthy()
+  first.unmount()
+  serve([detail()])
+  renderWithProviders(<SalesInvoicePostingDetailPage params={{ id: 'inv-1' }} />)
+  await screen.findByText('Sales invoice FS/2026/12/0001')
+  expect(screen.getByText('Customer').nextElementSibling?.textContent).toBe('—')
+})
+
+it('hides the customer without sales.orders.view', async () => {
+  serve([detail({ customer: { name: 'Acme Sp. z o.o.' } })])
+  renderWithProviders(<SalesInvoicePostingDetailPage params={{ id: 'inv-1' }} />)
+  await screen.findByText('Sales invoice FS/2026/12/0001')
+  expect(screen.queryByText('Customer')).toBeNull()
+  expect(screen.queryByText('Acme Sp. z o.o.')).toBeNull()
 })

@@ -160,6 +160,16 @@ export function toInvoiceLine(row: unknown): SalesInvoiceLineView {
 
 export type SalesEntityIds = { invoice: EntityId; line: EntityId }
 
+export function salesModuleUnavailableError(translate: Translate): CrudHttpError {
+  return new CrudHttpError(503, {
+    error: translate(
+      'sales_invoices_gl_posting.errors.salesModuleUnavailable',
+      'Sales invoices are not available because the sales module is not enabled.',
+    ),
+    code: 'SALES_MODULE_UNAVAILABLE',
+  })
+}
+
 /**
  * Resolves the `sales` invoice entity ids at runtime. Answers 503
  * `SALES_MODULE_UNAVAILABLE` when the `sales` module is not registered.
@@ -168,15 +178,7 @@ export function resolveSalesEntityIds(translate: Translate): SalesEntityIds {
   const ids = getEntityIds(false) as Record<string, Record<string, string> | undefined>
   const invoice = ids.sales?.sales_invoice
   const line = ids.sales?.sales_invoice_line
-  if (!invoice || !line) {
-    throw new CrudHttpError(503, {
-      error: translate(
-        'sales_invoices_gl_posting.errors.salesModuleUnavailable',
-        'Sales invoices are not available because the sales module is not enabled.',
-      ),
-      code: 'SALES_MODULE_UNAVAILABLE',
-    })
-  }
+  if (!invoice || !line) throw salesModuleUnavailableError(translate)
   return { invoice: invoice as EntityId, line: line as EntityId }
 }
 
