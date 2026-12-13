@@ -307,7 +307,7 @@ export default function JournalEntryDetailPage({ params }: { params?: { id?: str
           <SectionCard title={t('ledger.journal_entries.detail.document.title', 'Document details')} testId="journal-entry-document">
             <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <ReadOnlyField label={t('ledger.journal_entries.detail.field.type', 'Entry type')}>{typeText}</ReadOnlyField>
-              <ReadOnlyField label={t('ledger.journal_entries.detail.field.operationDate', 'Event date')}>
+              <ReadOnlyField label={t('ledger.journal_entries.detail.field.operationDate', 'Operation date')}>
                 {formatLongDate(entry.operationDate, locale)}
               </ReadOnlyField>
               <ReadOnlyField label={t('ledger.journal_entries.detail.field.postingDate', 'Posting date')}>
