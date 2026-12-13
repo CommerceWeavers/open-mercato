@@ -5,8 +5,11 @@ const mockDetail = jest.fn()
 const mockAccounts = jest.fn()
 const mockEntityIds = jest.fn()
 const mockReportError = jest.fn()
+const mockHasFeatures = jest.fn()
+const mockQuery = jest.fn()
 const em = { name: 'em' }
-const queryEngine = { name: 'queryEngine' }
+const queryEngine = { name: 'queryEngine', query: (...args: unknown[]) => mockQuery(...args) }
+const rbacService = { userHasAllFeatures: (...args: unknown[]) => mockHasFeatures(...args) }
 
 jest.mock('@open-mercato/shared/lib/auth/server', () => ({
   getAuthFromRequest: () => mockAuth(),
@@ -17,6 +20,7 @@ jest.mock('@open-mercato/shared/lib/di/container', () => ({
     resolve: (name: string) => {
       if (name === 'em') return em
       if (name === 'queryEngine') return queryEngine
+      if (name === 'rbacService') return rbacService
       throw new Error(`[internal] unexpected ${name}`)
     },
   }),
@@ -52,6 +56,7 @@ const PARENT_ORG = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
 const CHILD_ORG = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
 const OUTSIDE_ORG = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd'
 const INVOICE = '11111111-1111-4111-8111-111111111111'
+const ORDER = '22222222-2222-4222-8222-222222222222'
 const ENTITY_IDS = { invoice: 'sales:sales_invoice', line: 'sales:sales_invoice_line' }
 
 function request(path: string) {
@@ -66,6 +71,58 @@ beforeEach(() => {
   mockScope.mockResolvedValue({ selectedId: PARENT_ORG, filterIds: [PARENT_ORG, CHILD_ORG], allowedIds: [PARENT_ORG, CHILD_ORG], tenantId: TENANT })
   mockEntityIds.mockReturnValue({ sales: { sales_invoice: ENTITY_IDS.invoice, sales_invoice_line: ENTITY_IDS.line } })
   mockList.mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 50, totalPages: 1, totalIsCapped: false, organization: {} })
+  mockHasFeatures.mockResolvedValue(false)
+})
+
+function withCustomerRead() {
+  mockHasFeatures.mockResolvedValue(true)
+  mockEntityIds.mockReturnValue({
+    sales: { sales_invoice: ENTITY_IDS.invoice, sales_invoice_line: ENTITY_IDS.line, sales_order: 'sales:sales_order' },
+  })
+  mockQuery.mockImplementation(async (entityId: string) => {
+    if (entityId === 'sales:sales_invoice') return { items: [{ id: INVOICE, order_id: ORDER }] }
+    if (entityId === 'sales:sales_order') return { items: [{ id: ORDER, customer_snapshot: { customer: { displayName: 'Acme Sp. z o.o.' } } }] }
+    throw new Error(`[internal] unexpected ${entityId}`)
+  })
+}
+
+describe('customer of the invoice', () => {
+  const listed = { items: [{ id: INVOICE, invoiceNumber: 'FV/1' }], total: 1, page: 1, pageSize: 50, totalPages: 1, totalIsCapped: false, organization: {} }
+
+  it('adds the customer name to the list with sales.orders.view in the selected organization', async () => {
+    withCustomerRead()
+    mockList.mockResolvedValue(listed)
+    const { GET } = await import('../route')
+    const response = await GET(request('invoices'))
+    expect(response.status).toBe(200)
+    const body = await response.json()
+    expect(body.items[0].customer).toEqual({ name: 'Acme Sp. z o.o.' })
+    expect(mockHasFeatures).toHaveBeenCalledWith('user-1', ['sales.orders.view'], { tenantId: TENANT, organizationId: PARENT_ORG })
+  })
+
+  it('returns a null customer and reads no order without sales.orders.view', async () => {
+    mockList.mockResolvedValue(listed)
+    const { GET } = await import('../route')
+    const body = await (await GET(request('invoices'))).json()
+    expect(body.items[0].customer).toBeNull()
+    expect(mockQuery).not.toHaveBeenCalled()
+  })
+
+  it('adds the customer name to the invoice detail with sales.orders.view', async () => {
+    withCustomerRead()
+    mockDetail.mockResolvedValue({ invoice: { id: INVOICE } })
+    const { GET } = await import('../[salesInvoiceId]/route')
+    const body = await (await GET(request(`invoices/${INVOICE}`), params())).json()
+    expect(body.customer).toEqual({ name: 'Acme Sp. z o.o.' })
+  })
+
+  it('returns a null customer on the detail without sales.orders.view', async () => {
+    mockDetail.mockResolvedValue({ invoice: { id: INVOICE } })
+    const { GET } = await import('../[salesInvoiceId]/route')
+    const body = await (await GET(request(`invoices/${INVOICE}`), params())).json()
+    expect(body.customer).toBeNull()
+    expect(mockQuery).not.toHaveBeenCalled()
+  })
 })
 
 describe('access control of the invoice read routes', () => {

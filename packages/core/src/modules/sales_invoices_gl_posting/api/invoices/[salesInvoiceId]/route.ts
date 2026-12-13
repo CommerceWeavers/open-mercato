@@ -10,6 +10,7 @@ import { invoiceRouteErrorResponse } from '../../../lib/invoiceRouteErrors'
 import { resolveSalesEntityIds } from '../../../lib/invoiceReadModel'
 import { readInvoiceDetail } from '../../../lib/invoicePostingQueries'
 import { INVOICE_ATTENTION_REASONS, ORGANIZATION_BLOCKERS } from '../../../lib/invoiceReadiness'
+import { readInvoiceCustomersIfAllowed } from '../../../lib/invoiceCustomers'
 
 export const metadata = {
   GET: { requireAuth: true, requireFeatures: ['sales_invoices_gl_posting.invoices.view'] },
@@ -38,7 +39,8 @@ async function GET(req: Request, context: RouteParams) {
         code: 'INVOICE_NOT_FOUND',
       })
     }
-    return NextResponse.json(detail)
+    const customers = await readInvoiceCustomersIfAllowed(route, [detail.invoice.id])
+    return NextResponse.json({ ...detail, customer: customers.get(detail.invoice.id) ?? null })
   } catch (err) {
     return invoiceRouteErrorResponse(err, 'sales_invoices_gl_posting.invoices.detail.GET')
   }
@@ -86,6 +88,7 @@ const detailResponseSchema = z.object({
     baseCurrencyCode: z.string().nullable(),
     blockers: z.array(z.enum(ORGANIZATION_BLOCKERS)),
   }),
+  customer: z.object({ name: z.string() }).nullable().describe('Customer name from the sales order behind the invoice; null without sales.orders.view, for an invoice without an order, or when the order is deleted'),
 })
 
 const getDoc: OpenApiMethodDoc = {

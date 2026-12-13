@@ -14,7 +14,7 @@ describe('postingPermissions', () => {
     expect(postingPermissions(['sales_invoices_gl_posting.invoices.post', 'ledger.accounts.view']).canPost).toBe(true)
     expect(postingPermissions(['sales_invoices_gl_posting.invoices.post']).canPost).toBe(false)
     expect(postingPermissions(['ledger.accounts.view', 'sales_invoices_gl_posting.invoices.view']).canPost).toBe(false)
-    expect(postingPermissions(undefined)).toEqual({ canPost: false, canOpenEntry: false, canManageSettings: false })
+    expect(postingPermissions(undefined)).toEqual({ canPost: false, canOpenEntry: false, canManageSettings: false, canViewCustomer: false })
   })
 
   it('honours wildcard grants', () => {
@@ -22,12 +22,19 @@ describe('postingPermissions', () => {
       canPost: true,
       canOpenEntry: true,
       canManageSettings: true,
+      canViewCustomer: false,
     })
+  })
+
+  it('lets a user with sales.orders.view, or the sales wildcard, see the customer', () => {
+    expect(postingPermissions(['sales.orders.view']).canViewCustomer).toBe(true)
+    expect(postingPermissions(['sales.*']).canViewCustomer).toBe(true)
+    expect(postingPermissions(['sales_invoices_gl_posting.invoices.view']).canViewCustomer).toBe(false)
   })
 })
 
 describe('canOfferPosting', () => {
-  const allowed = { canPost: true, canOpenEntry: true, canManageSettings: false }
+  const allowed = { canPost: true, canOpenEntry: true, canManageSettings: false, canViewCustomer: false }
 
   it('offers posting only for a ready invoice in an organization that can post', () => {
     expect(canOfferPosting(allowed, openOrganization, 'ready')).toBe(true)

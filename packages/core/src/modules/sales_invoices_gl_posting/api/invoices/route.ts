@@ -9,6 +9,7 @@ import { invoiceRouteErrorResponse } from '../../lib/invoiceRouteErrors'
 import { resolveSalesEntityIds } from '../../lib/invoiceReadModel'
 import { listInvoicesWithPostingStatus } from '../../lib/invoicePostingQueries'
 import { INVOICE_ATTENTION_REASONS, ORGANIZATION_BLOCKERS } from '../../lib/invoiceReadiness'
+import { readInvoiceCustomersIfAllowed } from '../../lib/invoiceCustomers'
 
 export const metadata = {
   GET: { requireAuth: true, requireFeatures: ['sales_invoices_gl_posting.invoices.view'] },
@@ -34,7 +35,11 @@ async function GET(req: Request) {
       },
       query,
     )
-    return NextResponse.json(result)
+    const customers = await readInvoiceCustomersIfAllowed(route, result.items.map((item) => item.id))
+    return NextResponse.json({
+      ...result,
+      items: result.items.map((item) => ({ ...item, customer: customers.get(item.id) ?? null })),
+    })
   } catch (err) {
     return invoiceRouteErrorResponse(err, 'sales_invoices_gl_posting.invoices.GET')
   }
@@ -71,6 +76,7 @@ const listItemSchema = z.object({
   posting: z.object({ journalEntryId: z.uuid(), postedAt: z.string() }).nullable(),
   attentionReasons: z.array(z.enum(INVOICE_ATTENTION_REASONS)),
   operationDateRequired: z.boolean(),
+  customer: z.object({ name: z.string() }).nullable().describe('Customer name from the sales order behind the invoice; null without sales.orders.view, for an invoice without an order, or when the order is deleted'),
 })
 
 const listResponseSchema = z.object({

@@ -2465,3 +2465,13 @@ Not yet re-reviewed after these edits.
 - Backend pages: the invoice list with posting status and "Needs attention", and the invoice detail with a revenue account per line and "Post" (needs `sales_invoices_gl_posting.invoices.post` and `ledger.accounts.view`, posting enabled, no blockers and a ready invoice), with a confirmation and a link to the journal entry after posting.
 - The "needs attention" check uses the same rules as the posting command; a parity test keeps them aligned.
 - Still out of scope: the customer on the invoice detail, recently used revenue accounts, foreign-currency posting.
+
+### 2026-12-13 — Customer on the posting screens
+
+- **Decision:** the invoice list and detail name the customer, read from the sales order behind the invoice (`sales_invoices.order_id` → `sales_orders.customer_snapshot`) through the query engine, scoped to the selected organization, in one batch per page. The posting command does not read the customer.
+- Access: the name needs `sales.orders.view` in the selected organization, checked on the server; without it the routes answer `customer: null` and the pages hide the column and the field. No new ACL feature.
+- An invoice without an order, or whose order is deleted, shows "—".
+- The name is the one on the order snapshot, so a later rename of the customer does not show.
+- Read routes: `customer: { name } | null` added to the list items and to the detail (additive).
+- Tests: `lib/__tests__/invoiceCustomers.test.ts`, the route and page tests, and TC-SIGP-009.
+- Still out of scope: a link to the customer record, sorting or filtering by customer, recently used revenue accounts, foreign-currency posting.

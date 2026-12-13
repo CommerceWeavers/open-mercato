@@ -13,6 +13,8 @@ export type OrganizationPosting = {
   blockers: OrganizationBlocker[]
 }
 
+export type InvoiceCustomer = { name: string }
+
 export type InvoiceRow = {
   id: string
   invoiceNumber: string
@@ -27,6 +29,7 @@ export type InvoiceRow = {
   posting: PostingRecord | null
   attentionReasons: InvoiceAttentionReason[]
   operationDateRequired: boolean
+  customer: InvoiceCustomer | null
 }
 
 export type InvoiceListResponse = {
@@ -55,7 +58,7 @@ export type InvoiceDetailLine = {
 }
 
 export type InvoiceDetailResponse = {
-  invoice: Omit<InvoiceRow, 'postingStatus' | 'posting' | 'attentionReasons' | 'operationDateRequired'>
+  invoice: Omit<InvoiceRow, 'postingStatus' | 'posting' | 'attentionReasons' | 'operationDateRequired' | 'customer'>
   lines: InvoiceDetailLine[]
   postingStatus: InvoicePostingStatus
   posting: PostingRecord | null
@@ -63,6 +66,7 @@ export type InvoiceDetailResponse = {
   operationDateRequired: boolean
   defaultOperationDate: string | null
   organization: OrganizationPosting
+  customer: InvoiceCustomer | null
 }
 
 export const INVOICE_LIST_PAGE_SIZE = 50
@@ -71,8 +75,14 @@ export const POST_FEATURE = 'sales_invoices_gl_posting.invoices.post'
 export const ACCOUNTS_VIEW_FEATURE = 'ledger.accounts.view'
 export const ENTRIES_VIEW_FEATURE = 'ledger.entries.view'
 export const SETTINGS_FEATURE = 'sales_invoices_gl_posting.settings.manage'
+export const CUSTOMER_VIEW_FEATURE = 'sales.orders.view'
 
-export type PostingPermissions = { canPost: boolean; canOpenEntry: boolean; canManageSettings: boolean }
+export type PostingPermissions = {
+  canPost: boolean
+  canOpenEntry: boolean
+  canManageSettings: boolean
+  canViewCustomer: boolean
+}
 
 export function postingPermissions(grantedFeatures: readonly string[] | null | undefined): PostingPermissions {
   const features = grantedFeatures ? [...grantedFeatures] : undefined
@@ -80,6 +90,7 @@ export function postingPermissions(grantedFeatures: readonly string[] | null | u
     canPost: hasFeature(features, POST_FEATURE) && hasFeature(features, ACCOUNTS_VIEW_FEATURE),
     canOpenEntry: hasFeature(features, ENTRIES_VIEW_FEATURE),
     canManageSettings: hasFeature(features, SETTINGS_FEATURE),
+    canViewCustomer: hasFeature(features, CUSTOMER_VIEW_FEATURE),
   }
 }
 
