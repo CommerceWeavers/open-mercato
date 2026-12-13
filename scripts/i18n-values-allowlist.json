@@ -34,6 +34,7 @@
       "content.legalDocuments.publicAccess.hostnameLabel": "Hostname",
       "data_exit.list.columns.status": "Status",
       "ledger.accounts.list.columns.status": "Status",
+      "sales_invoices_gl_posting.invoices.list.columns.details": "Details",
       "security.admin.portalMfa.enforcement.optional": "Optional",
       "security.admin.portalMfa.fields.status": "Status",
       "security.admin.portalMfa.methods.passkey": "Passkey",
@@ -56,6 +57,8 @@
       "data_exit.form.tenant": "Tenant",
       "data_exit.list.columns.status": "Status",
       "ledger.accounts.list.columns.status": "Status",
+      "sales_invoices_gl_posting.invoices.detail.field.tax": "VAT",
+      "sales_invoices_gl_posting.invoices.detail.lines.columns.tax": "VAT",
       "security.admin.portalMfa.fields.status": "Status"
     }
   }
